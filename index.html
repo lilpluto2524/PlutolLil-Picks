@@ -316,6 +316,7 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 <div class="so-btns"><button class="so-btn" id="so-copy">Copy to Clipboard</button><button class="so-btn" id="so-close">Close</button></div>
 </div>
 <script>
+var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
 
@@ -2260,6 +2261,70 @@ el.innerHTML='<div class="er">Error loading NFL games: '+e.message+'</div>';
 
 /* --- Tracker Tab --- */
 
+/* --- v403: RESCORE TRACKER - rebuild + grade every regular-season game (no preseason) --- */
+function _plpYMD(d){return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');}
+async function _plpNBARegStart(){
+/* walk forward from Oct 1 until ESPN marks games as regular season (season.type 2) */
+var d=new Date(new Date().getMonth()>=7?new Date().getFullYear():new Date().getFullYear()-1,9,1);
+var today=new Date();
+for(var i=0;i<90&&d<=today;i++){
+try{
+var j=await fetch(NBA_BASE+'/scoreboard?dates='+_plpYMD(d)).then(function(r){return r.json();});
+var ev=j.events||[];
+if(ev.some(function(e){return e.season&&e.season.type===2;}))return new Date(d);
+}catch(e){}
+d.setDate(d.getDate()+1);
+}
+return null;
+}
+async function rescoreTracker(btn){
+window._plpRescoring=true;
+var label=function(t){if(btn)btn.textContent=t;};
+try{
+if(SPORT==='nba'){
+var saveN=new Date(nbaViewDate),saveV=new Date(viewDate);
+label('Finding season start...');
+var start=await _plpNBARegStart();
+if(!start){alert('Could not find the NBA regular-season start.');return;}
+var end=new Date();end.setDate(end.getDate()-1);
+var days=[];for(var d=new Date(start);d<=end;d.setDate(d.getDate()+1))days.push(new Date(d));
+for(var k=0;k<days.length;k++){
+label('Rescoring... '+days[k].toLocaleDateString('en-US',{month:'short',day:'numeric'})+' ('+(k+1)+'/'+days.length+')');
+nbaViewDate=new Date(days[k]);viewDate=new Date(days[k]);
+try{await loadNBAGames();await nbaScoreFinals();}catch(e){console.log('rescore day failed',days[k].toDateString(),e.message);}
+}
+nbaViewDate=saveN;viewDate=saveV;
+await loadNBAGames();
+}else if(SPORT==='nfl'){
+var saveW=NFL_WEEK,cur=getNFLWeek();
+for(var w=1;w<=cur;w++){
+label('Rescoring... Week '+w+' ('+w+'/'+cur+')');
+NFL_WEEK=w;
+try{
+await window.loadNFLGames();
+var sb=await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week='+w+'&seasontype=2&dates=2026').then(function(r){return r.json();});
+(sb.events||[]).forEach(function(ev){
+var c=ev.competitions&&ev.competitions[0];
+if(!c||!c.status||!c.status.type||!c.status.type.completed)return;
+var hSc=0,aSc=0;
+(c.competitors||[]).forEach(function(t){if(t.homeAway==='home')hSc=parseInt(t.score)||0;if(t.homeAway==='away')aSc=parseInt(t.score)||0;});
+nflTrk.score('nfl_'+ev.id,hSc,aSc);
+});
+}catch(e){console.log('rescore week failed',w,e.message);}
+}
+NFL_WEEK=saveW;
+await window.loadNFLGames();
+}
+var t=SPORT==='nba'?nbaTrk:nflTrk;
+var g=t.d.p.filter(function(e){return e.w!==null;}).length;
+console.log('RESCORE TRACKER DONE ('+SPORT+'): '+t.d.p.length+' picks, '+g+' graded');
+alert('Rescore complete: '+t.d.p.length+' picks, '+g+' graded.');
+}finally{
+window._plpRescoring=false;
+try{renderTracker();}catch(e){}
+}
+}
+
 function renderTracker(){
 var el=document.getElementById('tp-tk');
 var trk=SPORT==='mlb'?Trk:SPORT==='nfl'?nflTrk:nbaTrk;
@@ -2340,11 +2405,16 @@ var score=(e.hSc!==null&&e.aSc!==null)?(' | '+e.hT+' '+e.hSc+' - '+e.aT+' '+e.aS
 h+='<div class="trk-row"><span>'+e.hT+' vs '+e.aT+' | Pick: <strong>'+e.pk+'</strong>'+score+'</span><span class="'+cls+'">'+result+'</span></div>';
 });
 h+='</div>';
-h+='<div style="text-align:center;margin:12px 0"><button class="rst-btn" id="trk-reset">Reset Tracker</button> <button class="export-btn" id="trk-export">Export CSV</button></div>';
+h+='<div style="text-align:center;margin:12px 0"><button class="rst-btn" id="trk-reset">Reset Tracker</button> '+((SPORT==='nba'||SPORT==='nfl')?'<button class="export-btn" id="trk-rescore">Rescore Tracker</button> ':'')+'<button class="export-btn" id="trk-export">Export CSV</button></div>';
 h+='</div>';
 el.innerHTML=h;
 document.getElementById('trk-reset').addEventListener('click',function(){
 if(confirm('Reset all tracker data?')){trk.reset();renderTracker();}
+});
+var _rsb=document.getElementById('trk-rescore');
+if(_rsb)_rsb.addEventListener('click',function(){
+if(window._plpRescoring)return;
+if(confirm('Rescore the tracker from the start of the regular season? This loads every past day/week in the background and can take a few minutes.'))rescoreTracker(_rsb);
 });
 document.getElementById('trk-export').addEventListener('click',function(){
 var csv='Game,Pick,Result,Home Score,Away Score,Confidence\n';
@@ -3361,9 +3431,6 @@ h+='</div></div>';
 
 h+='</div>';
 el.innerHTML=h;
-document.getElementById('pm-reset').addEventListener('click',function(){
-if(confirm('Reset all parlay history?')){PM.reset();renderParlays();}
-});
 }
 
 /* --- Reports Tab --- */
@@ -3848,6 +3915,17 @@ if(target==='bk')renderBankroll();
 }
 
 
+/* --- v404: keep the same page tab when switching sports --- */
+function _plpRefreshTab(){
+var t=document.querySelector('.tab.on');
+if(t&&t.getAttribute('data-t')!=='gm')t.click();
+}
+async function _plpReloadSport(loader){
+_plpRefreshTab();
+try{await loader();}catch(e){console.log('sport load failed',e.message);}
+_plpRefreshTab();
+}
+
 /* --- Sport Switcher --- */
 function setupSportSwitcher(){
 var mlbBtn=document.getElementById('ss-mlb');
@@ -3867,7 +3945,7 @@ clearActive();
 mlbBtn.classList.add('ss-active');
 fetchCache={};
 setupDateNav();
-loadGames();
+_plpReloadSport(loadGames);
 });
 nflBtn.addEventListener('click',function(){
 if(SPORT==='nfl')return;
@@ -3877,7 +3955,7 @@ nflBtn.classList.add('ss-active');
 fetchCache={};
 NFL_WEEK=getNFLWeek();
 setupDateNav();
-loadNFLGames();
+_plpReloadSport(function(){return window.loadNFLGames();});
 });
 if(nbaBtn){
 nbaBtn.addEventListener('click',function(){
@@ -3887,7 +3965,7 @@ clearActive();
 nbaBtn.classList.add('ss-active');
 fetchCache={};
 renderNBADateNav();
-loadNBAGames();
+_plpReloadSport(loadNBAGames);
 });
 }
 }
@@ -4144,6 +4222,7 @@ var g=gameData;var isNBA=g.sport==='nba';if(!g.bl){var te=(isNBA?nbaTrk:Trk).d.p
 var gpk=g.gpk;
 var trkE=(isNBA?nbaTrk:Trk).d.p.find(function(x){return x.g===gpk;});
 var isScored=trkE&&trkE.w!==null;
+if(isNBA&&trkE&&trkE.bl){g.bl=Object.assign({},g.bl||{},trkE.bl);if(!g.bl.ouLine)g.bl.ouLine=g.bl.mt;}
 var isWin=trkE&&trkE.w===true;
 var glowBorder=isScored?(isWin?'border:2px solid #66bb6a;box-shadow:0 0 30px rgba(102,187,106,0.4);':'border:2px solid #ef5350;box-shadow:0 0 30px rgba(239,83,80,0.4);'):'border:2px solid rgba(137,207,240,0.3);box-shadow:0 0 40px rgba(137,207,240,0.15);';
 card.style.cssText='width:380px;background:linear-gradient(135deg,#0a0a1a 0%,#0d1b2a 50%,#0a0a1a 100%);'+glowBorder+'border-radius:16px;padding:24px;font-family:system-ui,-apple-system,sans-serif;';
@@ -4165,7 +4244,7 @@ var finalSc=(trkE.hSc||0)+' - '+(trkE.aSc||0);
 h+='<div style="text-align:center;margin-bottom:10px;padding:8px;background:rgba('+(isWin?'102,187,106':'239,83,80')+',0.1);border-radius:8px;border:1px solid '+resultClr+'">';
 h+='<div style="font-size:18px;font-weight:900;color:'+resultClr+'">'+resultTxt+'</div>';
 h+='<div style="font-size:10px;color:#888;margin-top:2px">Final Score: '+g.hI.a+' '+finalSc+' '+g.aI.a+'</div>';
-var spHit=trkE.spW;var ouHit=trkE.ouW;var fiHit=trkE.fiW;
+var spHit=trkE.bl&&trkE.bl.spW!==undefined?trkE.bl.spW:trkE.spW;var ouHit=trkE.bl&&trkE.bl.ouW!==undefined?trkE.bl.ouW:trkE.ouW;var fiHit=trkE.fiW;
 h+='<div style="display:flex;justify-content:center;gap:8px;margin-top:6px">';
 if(spHit!==null&&spHit!==undefined)h+='<span style="font-size:9px;padding:2px 6px;border-radius:4px;font-weight:800;color:'+(spHit?'#66bb6a':'#ef5350')+';background:rgba('+(spHit?'102,187,106':'239,83,80')+',0.1);border:1px solid '+(spHit?'#66bb6a':'#ef5350')+'">SPR '+(spHit?'✓':'✗')+'</span>';
 if(ouHit!==null&&ouHit!==undefined)h+='<span style="font-size:9px;padding:2px 6px;border-radius:4px;font-weight:800;color:'+(ouHit?'#66bb6a':'#ef5350')+';background:rgba('+(ouHit?'102,187,106':'239,83,80')+',0.1);border:1px solid '+(ouHit?'#66bb6a':'#ef5350')+'">O/U '+(ouHit?'✓':'✗')+'</span>';
@@ -4207,17 +4286,24 @@ else if(trkE.bl.ouW===false){ouClr='#ef5350';ouBg='rgba(239,83,80,0.1)';ouBdr='#
 if(trkE.bl.fiW===true){fiClr='#66bb6a';fiBg='rgba(102,187,106,0.1)';fiBdr='#66bb6a';fiTag=' ✅';}
 else if(trkE.bl.fiW===false){fiClr='#ef5350';fiBg='rgba(239,83,80,0.1)';fiBdr='#ef5350';fiTag=' ❌';}
 }
-h+='<div style="text-align:center;padding:4px 8px;border-radius:6px;background:'+spBg+';border:1px solid '+spBdr+'"><div style="font-size:8px;color:#888">SPREAD</div><div style="font-size:11px;font-weight:800;color:'+spClr+'">'+(g.bl.spread||'--')+spTag+'</div></div>';
+h+='<div style="text-align:center;padding:4px 8px;border-radius:6px;background:'+spBg+';border:1px solid '+spBdr+'"><div style="font-size:8px;color:#888">SPREAD</div><div style="font-size:11px;font-weight:800;color:'+spClr+'">'+(g.bl.spread||g.bl.spread===0?(isNBA?(g.bl.spread>0?'+':'')+Number(g.bl.spread).toFixed(1):g.bl.spread):'--')+spTag+'</div></div>';
 h+='<div style="text-align:center;padding:4px 8px;border-radius:6px;background:'+ouBg+';border:1px solid '+ouBdr+'"><div style="font-size:8px;color:#888">O/U</div><div style="font-size:11px;font-weight:800;color:'+ouClr+'">'+(g.bl.ouPk||'--')+' '+(g.bl.ouLine||'--')+ouTag+'</div></div>';
-h+='<div style="text-align:center;padding:4px 8px;border-radius:6px;background:'+fiBg+';border:1px solid '+fiBdr+'"><div style="font-size:8px;color:#888">1ST INN</div><div style="font-size:11px;font-weight:800;color:'+fiClr+'">'+(g.fi?g.fi.pick:'--')+fiTag+'</div></div>';
+if(isNBA)h+='<div style="text-align:center;padding:4px 8px;border-radius:6px;border:1px solid rgba(137,207,240,0.2)"><div style="font-size:8px;color:#888">PROJ TOTAL</div><div style="font-size:11px;font-weight:800;color:#e0e0e0">'+(g.bl.mt?Number(g.bl.mt).toFixed(1):'--')+'</div></div>';
+else h+='<div style="text-align:center;padding:4px 8px;border-radius:6px;background:'+fiBg+';border:1px solid '+fiBdr+'"><div style="font-size:8px;color:#888">1ST INN</div><div style="font-size:11px;font-weight:800;color:'+fiClr+'">'+(g.fi?g.fi.pick:'--')+fiTag+'</div></div>';
 }
 h+='</div>';
 
 h+='<div style="display:flex;justify-content:space-around;margin:8px 0;padding:8px;background:rgba(137,207,240,0.03);border-radius:8px">';
 var isFinal=(g.pg&&(g.pg.status==='Final'||g.pg.status==='Final/OT'))||(g.status==='Final');
+if(isNBA){
+if(isScored)h+='<div style="text-align:center"><div style="font-size:8px;color:#66bb6a">FINAL</div><div style="font-size:11px;font-weight:800;color:#fff">'+g.hI.a+' '+trkE.hSc+' - '+trkE.aSc+' '+g.aI.a+'</div><div style="font-size:7px;color:#888">Total: '+((trkE.hSc||0)+(trkE.aSc||0))+'</div></div>';
+else h+='<div style="text-align:center"><div style="font-size:8px;color:#888">TIP-OFF</div><div style="font-size:11px;font-weight:800;color:#e0e0e0">'+(g.time||'--')+'</div></div>';
+h+='<div style="text-align:center"><div style="font-size:8px;color:#888">WIN PROB</div><div style="font-size:11px;font-weight:800;color:#e0e0e0">'+g.aI.a+' '+(g.pred.ap*100).toFixed(0)+'% / '+g.hI.a+' '+(g.pred.hp*100).toFixed(0)+'%</div></div>';
+}else{
 if(isFinal){h+='<div style="text-align:center"><div style="font-size:8px;color:#66bb6a">FINAL</div><div style="font-size:11px;font-weight:800;color:#fff">'+(g.hScore||g.gm.teams.home.score||'?')+' - '+(g.aScore||g.gm.teams.away.score||'?')+'</div><div style="font-size:7px;color:#888">Pred: '+(g.bl?g.bl.hSc:'?')+'-'+(g.bl?g.bl.aSc:'?')+'</div></div>';}else{h+='<div style="text-align:center"><div style="font-size:8px;color:#888">PRED SCORE</div><div style="font-size:11px;font-weight:800;color:#e0e0e0">'+(g.bl?g.bl.hSc:'?')+'-'+(g.bl?g.bl.aSc:'?')+'</div></div>';}
 h+='<div style="text-align:center"><div style="font-size:8px;color:#888">'+g.hI.a+' L10</div><div style="font-size:11px;font-weight:800;color:#e0e0e0">'+getL10(g.hId)+'</div></div>';
 h+='<div style="text-align:center"><div style="font-size:8px;color:#888">'+g.aI.a+' L10</div><div style="font-size:11px;font-weight:800;color:#e0e0e0">'+getL10(g.aId)+'</div></div>';
+}
 h+='</div>';
 
 h+='<div style="text-align:center;margin-top:12px;padding-top:10px;border-top:1px solid rgba(137,207,240,0.08)">';
@@ -5594,37 +5680,73 @@ function _isOut(p){var s=((p.status||'')+'').toLowerCase();return s.indexOf('out
 function _usage(p){
 var gp=p.gamesPlayed||1;var c=p.statCats||{};
 function val(cat,idx){var t=c[cat]&&c[cat].totals;if(!t||!t[idx])return 0;return t[idx].type==='frac'?(t[idx].num||0):(t[idx].val||0);}
-var passAtt=val('passing',0)?0:0; /* passing[0] is C/ATT frac; use den */
 var pc=c.passing&&c.passing.totals&&c.passing.totals[0];var att=pc?(pc.den||0):0;
 var carries=val('rushing',0);var tgts=val('receiving',5)||val('receiving',0);
 if(p.pos==='QB')return att/gp;
-if(p.pos==='RB'||p.pos==='FB')return (carries+ (val('receiving',0)))/gp;
+if(p.pos==='RB'||p.pos==='FB')return (carries+(val('receiving',0)))/gp;
 if(p.pos==='WR'||p.pos==='TE')return tgts/gp;
-if(p.pos==='K'||p.pos==='PK')return 1; /* kickers: single starter */
+if(p.pos==='K'||p.pos==='PK')return 1;
 return (carries+tgts)/gp;
 }
-/* min per-game usage to count as a real contributor, per position */
 var MINUSE={qb:10,rb:5,wr:2,te:1.5,k:0};
+var CAP={qb:1,rb:3,wr:4,te:2,k:1};
+
+/* ===== PASS 1: compute projections for all eligible players ===== */
+var groups={};
 posKeys.forEach(function(pk){
 var minU=MINUSE[pk]||0;
 var players=(roster[pk]||[]).filter(function(p){
 if(!p.statCats||Object.keys(p.statCats).length===0)return false;
-if(_isOut(p))return false;              /* drop injured */
-if(_usage(p)<minU)return false;          /* drop low-usage backups */
+if(_isOut(p))return false;
+if(_usage(p)<minU)return false;
 return true;
 });
-/* rank by real usage so true starters/rotation surface */
 players.sort(function(a,b){return _usage(b)-_usage(a);});
-/* position caps: QB1 only; RB top3 (committees); WR top4; TE top2; K1 */
-var CAP={qb:1,rb:3,wr:4,te:2,k:1};
 players=players.slice(0,CAP[pk]||3);
-if(players.length===0)return;
+groups[pk]=players.map(function(p){return {p:p,pp:calcPlayerProps(p,teamStats,oppStats)};});
+});
+
+/* ===== RECONCILE TO TEAM TOTAL (soft cap, scale DOWN only) ===== */
+/* projected team points for this game vs opponent defense */
+var teamProjPts=(teamStats.ppg||22)*0.6+(oppStats.papg||22)*0.4;
+/* NFL: total yards ~ 3.5x points; ~62% pass / 38% rush */
+var teamYdBudget=teamProjPts*15;/* ~15 total yds per point (NFL avg) */
+var passBudget=teamYdBudget*0.62;
+var rushBudget=teamYdBudget*0.38;
+function _lineVal(entry,propName){var l=(entry.pp.lines||[]).find(function(x){return x.prop===propName;});return l?l.projected:0;}
+function _scaleLine(entry,propName,factor){var l=(entry.pp.lines||[]).find(function(x){return x.prop===propName;});if(l)l.projected=l.projected*factor;}
+/* sum projected receiving yards across pass-catchers (WR+TE+RB) */
+var recSum=0;
+['wr','te','rb'].forEach(function(pk){(groups[pk]||[]).forEach(function(e){recSum+=_lineVal(e,'Rec Yds');});});
+/* QB pass yds should roughly equal team pass budget; receiving sum shouldn't exceed it */
+if(recSum>passBudget*1.05&&recSum>0){
+var rf=(passBudget*1.05)/recSum;
+['wr','te','rb'].forEach(function(pk){(groups[pk]||[]).forEach(function(e){_scaleLine(e,'Rec Yds',rf);});});
+}
+/* sum projected rush yards across RBs (+QB) */
+var rushSum=0;
+(groups['rb']||[]).forEach(function(e){rushSum+=_lineVal(e,'Rush Yds');});
+(groups['qb']||[]).forEach(function(e){rushSum+=_lineVal(e,'Rush Yds');});
+if(rushSum>rushBudget*1.10&&rushSum>0){
+var rrf=(rushBudget*1.10)/rushSum;
+(groups['rb']||[]).forEach(function(e){_scaleLine(e,'Rush Yds',rrf);});
+(groups['qb']||[]).forEach(function(e){_scaleLine(e,'Rush Yds',rrf);});
+/* keep RB Total Yds consistent after scaling rush */
+(groups['rb']||[]).forEach(function(e){var rush=_lineVal(e,'Rush Yds');var rec=_lineVal(e,'Rec Yds');var tl=(e.pp.lines||[]).find(function(x){return x.prop==='Total Yds';});if(tl)tl.projected=rush+rec;});
+}
+/* QB pass yds: soft-cap to the team pass budget (one QB) */
+(groups['qb']||[]).forEach(function(e){var l=(e.pp.lines||[]).find(function(x){return x.prop==='Pass Yds';});if(l&&l.projected>passBudget*1.08)l.projected=passBudget*1.08;});
+
+/* ===== PASS 2: render (unchanged table output) ===== */
+posKeys.forEach(function(pk){
+var entries=groups[pk]||[];
+if(entries.length===0)return;
 h+='<div style="font-size:9px;font-weight:700;color:#ffd54f;margin:6px 0 3px">'+pk.toUpperCase()+'</div>';
 h+='<table style="width:100%;font-size:8px;border-collapse:collapse;color:#e0e0e0">';
 h+='<tr style="color:#bb86fc;font-weight:600;border-bottom:1px solid rgba(187,134,252,.1)"><td style="padding:2px">Player</td><td style="text-align:center">Prop</td><td style="text-align:center">Avg</td><td style="text-align:center">Proj</td><td style="text-align:center">Szn</td><td style="text-align:center">Matchup</td></tr>';
-players.forEach(function(p){
-var pp=calcPlayerProps(p,teamStats,oppStats);
-var star=p.starter?'<span style="color:#ffd54f;font-size:7px"> ★</span>':'';
+entries.forEach(function(entry){
+var p=entry.p;var pp=entry.pp;
+var star=p.starter?'<span style="color:#ffd54f;font-size:7px"> \u2605</span>':'';
 var mClr=pp.matchup==='SMASH'?'#66bb6a':pp.matchup==='GOOD'?'#81c784':pp.matchup==='NEUTRAL'?'#ffd54f':pp.matchup==='TOUGH'?'#ffa726':'#ef5350';
 pp.lines.forEach(function(line,li){
 var bg=li%2===0?'rgba(187,134,252,.02)':'transparent';
@@ -6064,7 +6186,6 @@ el.innerHTML='<div class="no-data">Error loading props: '+e.message+'</div>';
 
 
 /* ===== NBA CORE ===== */
-var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
 var nbaViewDate=new Date();
 var nbaTeamNameToAbbr={'Atlanta Hawks':'ATL','Boston Celtics':'BOS','Brooklyn Nets':'BKN','Charlotte Hornets':'CHA','Chicago Bulls':'CHI','Cleveland Cavaliers':'CLE','Dallas Mavericks':'DAL','Denver Nuggets':'DEN','Detroit Pistons':'DET','Golden State Warriors':'GSW','Houston Rockets':'HOU','Indiana Pacers':'IND','LA Clippers':'LAC','Los Angeles Lakers':'LAL','Memphis Grizzlies':'MEM','Miami Heat':'MIA','Milwaukee Bucks':'MIL','Minnesota Timberwolves':'MIN','New Orleans Pelicans':'NOP','New York Knicks':'NYK','Oklahoma City Thunder':'OKC','Orlando Magic':'ORL','Philadelphia 76ers':'PHI','Phoenix Suns':'PHX','Portland Trail Blazers':'POR','Sacramento Kings':'SAC','San Antonio Spurs':'SAS','Toronto Raptors':'TOR','Utah Jazz':'UTA','Washington Wizards':'WSH'};
 
@@ -7715,7 +7836,7 @@ panel.innerHTML='<div style="padding:4px 8px">'+renderNBARosterPanel(homeRoster,
 
 /* Store NBA share data */
 games.forEach(function(g){
-window._plpShareData[g.gpk]={gpk:g.gpk,hId:g.pg.hId,aId:g.pg.aId,hI:{n:g.hI.name,a:g.hI.a},aI:{n:g.aI.name,a:g.aI.a},hD:{w:parseInt((g.hI.record||'0-0').split('-'))||0,l:parseInt((g.hI.record||'0-0').split('-'))||0},aD:{w:parseInt((g.aI.record||'0-0').split('-'))||0,l:parseInt((g.aI.record||'0-0').split('-'))||0},pred:g.pred,bl:{spread:g.odds.spread,hML:g.odds.hML,aML:g.odds.aML,ouLine:g.odds.ouLine,ouPk:'Over',modelTotal:((g.pred.hp+g.pred.ap)*100).toFixed(1)},pg:g.pg,time:g.pg.detail||'',sport:'nba'};
+window._plpShareData[g.gpk]={gpk:g.gpk,hId:g.pg.hId,aId:g.pg.aId,hI:{n:g.hI.name,a:g.hI.a},aI:{n:g.aI.name,a:g.aI.a},hD:{w:parseInt((g.hI.record||'0-0').split('-')[0])||0,l:parseInt((g.hI.record||'0-0').split('-')[1])||0},aD:{w:parseInt((g.aI.record||'0-0').split('-')[0])||0,l:parseInt((g.aI.record||'0-0').split('-')[1])||0},pred:g.pred,bl:{spread:g.odds.spread,hML:g.odds.hML,aML:g.odds.aML,ouLine:g.odds.ouLine,ouPk:'Over',modelTotal:((g.pred.hp+g.pred.ap)*100).toFixed(1)},pg:g.pg,time:g.pg.detail||'',sport:'nba'};
 });
 
 /* NEW: merge REAL Vegas totals into each game's odds (match by full team name) */
@@ -8148,7 +8269,7 @@ el.innerHTML='<div class="no-data">Error loading NBA games: '+e.message+'</div>'
 
 /* --- NFL Bye Weeks (Dynamic from ESPN) --- */
 var NFL_BYES_CACHE={};
-var ALL_NFL_ABBRS=['ARI','ATL','BAL','BUF','CAR','CHI','CIN','CLE','DAL','DEN','DET','GB','HOU','IND','JAX','KC','LAC','LAR','LV','MIA','MIN','NE','NO','NYG','NYJ','PHI','PIT','SEA','SF','TB','TEN','WAS'];
+var ALL_NFL_ABBRS=['ARI','ATL','BAL','BUF','CAR','CHI','CIN','CLE','DAL','DEN','DET','GB','HOU','IND','JAX','KC','LAC','LAR','LV','MIA','MIN','NE','NO','NYG','NYJ','PHI','PIT','SEA','SF','TB','TEN','WSH'];
 
 async function fetchByeTeams(week){
 if(NFL_BYES_CACHE[week])return NFL_BYES_CACHE[week];
@@ -8237,7 +8358,7 @@ return map;
 var nflTurnoverCache={};
 async function fetchNFLTurnovers(){
 try{
-var url='https://site.api.espn.com/apis/site/v2/sports/football/nfl/standings';
+var url='https://site.api.espn.com/apis/v2/sports/football/nfl/standings';
 var d=await fetch(url).then(function(r){return r.json();});
 var map={};
 (d.children||[]).forEach(function(conf){
