@@ -7416,7 +7416,7 @@ h+='</div>';
 h+='<div class="bl">';
 
 /* ML Box */
-h+='<div class="bx" style="'+(mlResult==='mlW'?'border:2px solid #66bb6a;box-shadow:0 0 6px rgba(102,187,106,0.4)':(mlResult==='mlL'?'border:2px solid #ef5350;box-shadow:0 0 6px rgba(239,83,80,0.4)':''))+'"><div class="bt">ML Pick</div><div class="bv" style="color:'+confClr+'">'+pk+'</div></div>';
+h+='<div class="bx" style="'+(mlResult==='mlW'?'border:2px solid #66bb6a;box-shadow:0 0 6px rgba(102,187,106,0.4)':(mlResult==='mlL'?'border:2px solid #ef5350;box-shadow:0 0 6px rgba(239,83,80,0.4)':''))+'"><div class="bt">ML Pick</div><div class="bv" style="color:'+confClr+'">'+pk+'</div>'+(function(){var _c=pred.conf>0.3?['HIGH','#66bb6a']:pred.conf>0.15?['MEDIUM','#ffd54f']:['LOW','#ef5350'];return '<div style="font-size:8px;font-weight:800;letter-spacing:.5px;color:'+_c[1]+';margin-top:1px">'+_c[0]+' CONF</div>';})()+'</div>';/* v412: confidence level in ML box (same cutoffs as tracker) */
 
 /* Spread Box */
 var spConf='';
