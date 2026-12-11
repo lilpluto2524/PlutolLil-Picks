@@ -6237,7 +6237,9 @@ return NBA_LOGOS[abbr]||'';
 /* --- NBA Tracker --- */
 var nbaTrk={
 d:{p:[]},
-init:function(){var s=localStorage.getItem('plp_nba_trk93');this.d=s?JSON.parse(s):{p:[]};if(!this.d.p)this.d.p=[];},
+init:function(){var s=localStorage.getItem('plp_nba_trk93');this.d=s?JSON.parse(s):{p:[]};if(!this.d.p)this.d.p=[];
+/* v411: convert old confidence (winner prob) to edge, once per pick */
+var _ch=false;this.d.p.forEach(function(e){if(e._v411)return;var p=parseFloat(e.c)||0.5;if(p>=0.5&&p<=1){var lo=Math.log(Math.max(0.001,p)/Math.max(0.001,1-p))*4;p=Math.min(0.85,1/(1+Math.exp(-lo)));e.c=Math.round((2*p-1)*1000)/1000;}e._v411=true;_ch=true;});if(_ch)this.save();},
 save:function(){localStorage.setItem('plp_nba_trk93',JSON.stringify(this.d));},
 add:function(gpk,pk,hT,aT,conf,bl){
 for(var i=0;i<this.d.p.length;i++){if(this.d.p[i].g===gpk)return;}
@@ -6527,6 +6529,8 @@ f.injuries={h:aInjImpact,a:hInjImpact,wt:0.07};
 /* === FINAL CALCULATION === */
 var totalH=0,totalA=0,totalWt=0;
 Object.keys(f).forEach(function(k){
+/* v411: skip factors with no data (both sides 0) so they don't dilute the average */
+if(!f[k].h&&!f[k].a)return;
 totalH+=f[k].h*f[k].wt;
 totalA+=f[k].a*f[k].wt;
 totalWt+=f[k].wt;
@@ -6536,11 +6540,14 @@ var rawH=0.5+totalH;
 var rawA=0.5+totalA;
 var sum=rawH+rawA;
 rawH/=sum;rawA/=sum;
+/* v411: stretch away from 50% (log-odds x4) - same pick side, realistic spread */
+var _lo=Math.log(Math.max(0.001,rawH)/Math.max(0.001,1-rawH))*4;
+rawH=1/(1+Math.exp(-_lo));rawA=1-rawH;
 var cap=0.85;
 var hp=Math.min(cap,Math.max(1-cap,rawH));
 var ap=Math.min(cap,Math.max(1-cap,rawA));
 var norm=hp+ap;hp/=norm;ap/=norm;
-var conf=Math.max(hp,ap);
+var conf=Math.abs(hp-ap); /* v411: edge from 50/50 (0 = coin flip, 0.7 = max) */
 
 /* Model Total (improved: sane-value clamps + pace proxy + regression toward league avg) */
 function _clampN(v,lo,hi,dflt){v=parseFloat(v);if(isNaN(v)||v<=0)return dflt;return Math.max(lo,Math.min(hi,v));}
