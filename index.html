@@ -2132,6 +2132,8 @@ nflBestBets=cardData.filter(function(g){return g.pred.conf>0.2;}).sort(function(
 
 var slotOrder=['TNF','SAT','EARLY','LATE','SNF','MNF'];
 var bySlot={};
+/* v410: schedule order by kickoff time */
+cardData.sort(function(a,b){var ta=new Date(a.pg.date).getTime()||0,tb=new Date(b.pg.date).getTime()||0;return ta!==tb?ta-tb:b.pred.conf-a.pred.conf;});
 cardData.forEach(function(g){
 if(!bySlot[g.slot])bySlot[g.slot]=[];
 bySlot[g.slot].push(g);
@@ -2405,11 +2407,43 @@ var score=(e.hSc!==null&&e.aSc!==null)?(' | '+e.hT+' '+e.hSc+' - '+e.aT+' '+e.aS
 h+='<div class="trk-row"><span>'+e.hT+' vs '+e.aT+' | Pick: <strong>'+e.pk+'</strong>'+score+'</span><span class="'+cls+'">'+result+'</span></div>';
 });
 h+='</div>';
-h+='<div style="text-align:center;margin:12px 0"><button class="rst-btn" id="trk-reset">Reset Tracker</button> '+((SPORT==='nba'||SPORT==='nfl')?'<button class="export-btn" id="trk-rescore">Rescore Tracker</button> ':'')+'<button class="export-btn" id="trk-export">Export CSV</button></div>';
+h+='<div style="text-align:center;margin:12px 0"><button class="rst-btn" id="trk-reset">Reset Tracker</button> '+((SPORT==='nba'||SPORT==='nfl')?'<button class="export-btn" id="trk-rescore">Rescore Tracker</button> ':'')+'<button class="export-btn" id="trk-export">Export CSV</button><br><button class="export-btn" id="trk-backup" style="margin-top:6px">Backup Tracker</button> <button class="export-btn" id="trk-restore" style="margin-top:6px">Restore Tracker</button></div>';
 h+='</div>';
 el.innerHTML=h;
 document.getElementById('trk-reset').addEventListener('click',function(){
 if(confirm('Reset all tracker data?')){trk.reset();renderTracker();}
+});
+/* v406: tracker backup/restore */
+document.getElementById('trk-backup').addEventListener('click',function(){
+var key=SPORT==='nba'?'plp_nba_trk93':(SPORT==='nfl'?'plp_nfl_trk93':'plp_trk93');
+var raw=localStorage.getItem(key)||'{"p":[]}';
+var n=0;try{n=(JSON.parse(raw).p||[]).length;}catch(e){}
+var blob=new Blob([JSON.stringify({app:'PlutoLilPicks',sport:SPORT,key:key,saved:new Date().toISOString(),data:JSON.parse(raw)})],{type:'application/json'});
+var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+a.download='plp_tracker_backup_'+SPORT+'_'+fmtDate(new Date())+'.json';a.click();
+console.log('BACKUP '+SPORT+': '+n+' picks saved');
+});
+document.getElementById('trk-restore').addEventListener('click',function(){
+var inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+inp.onchange=function(){
+var f=inp.files&&inp.files[0];if(!f)return;
+var rd=new FileReader();
+rd.onload=function(){
+try{
+var b=JSON.parse(rd.result);
+if(!b||b.app!=='PlutoLilPicks'||!b.data||!Array.isArray(b.data.p)){alert('That file is not a PlutoLil Picks tracker backup.');return;}
+if(b.sport!==SPORT){alert('This backup is for '+String(b.sport).toUpperCase()+'. Switch to that sport first, then restore.');return;}
+if(!confirm('Replace the current '+SPORT.toUpperCase()+' tracker ('+trk.d.p.length+' picks) with this backup ('+b.data.p.length+' picks from '+new Date(b.saved).toLocaleDateString()+')?'))return;
+localStorage.setItem(b.key,JSON.stringify(b.data));
+trk.d=b.data;
+console.log('RESTORE '+SPORT+': '+b.data.p.length+' picks loaded');
+renderTracker();
+alert('Restored '+b.data.p.length+' picks.');
+}catch(e){alert('Could not read that file: '+e.message);}
+};
+rd.readAsText(f);
+};
+inp.click();
 });
 var _rsb=document.getElementById('trk-rescore');
 if(_rsb)_rsb.addEventListener('click',function(){
@@ -4874,7 +4908,7 @@ num:player.jersey||'',
 pos:player.position?player.position.abbreviation:'',
 age:player.age||'',
 exp:player.experience?player.experience.years:0,
-status:(injByName[(player.displayName||player.fullName||'').toLowerCase()])||(player.status?player.status.type:'active'),
+status:String((injByName[(player.displayName||player.fullName||'').toLowerCase()])||(player.status?player.status.type:'active')).trim().toLowerCase().replace(/[\s_]+/g,'-'),/* v407: normalize 'Injured Reserve' -> 'injured-reserve' */
 headshot:player.headshot?player.headshot.href:'',
 starter:idx===0,
 depth:idx+1,
@@ -4929,7 +4963,7 @@ return vol;
 
 /* Helper: check if player is injured (Out or IR) */
 function isPlayerOut(p){
-return p.status==='out'||p.status==='injured-reserve'||p.status==='injured_reserve'||p.status==='physically-unable'||p.status==='suspended';
+return p.status==='out'||p.status==='injured-reserve'||p.status==='injured_reserve'||p.status==='physically-unable'||p.status==='suspended'||p.status==='practice-squad'||p.status.indexOf('pup')>-1||p.status.indexOf('non-football')>-1;
 }
 
 for(var key in roster){
@@ -5040,7 +5074,10 @@ var groups=[
 ];
 
 groups.forEach(function(grp){
-var players=roster[grp.key]||[];
+var _allP=roster[grp.key]||[];
+/* v407: only show active players (hide Out, IR, PUP, suspended, practice squad) */
+var _inact=function(p){var s=(p.status||'')+'';return s==='out'||s.indexOf('injured')>-1||s==='ir'||s.indexOf('reserve')>-1||s.indexOf('pup')>-1||s.indexOf('physically')>-1||s.indexOf('non-football')>-1||s==='suspended'||s.indexOf('practice')>-1;};
+var players=_allP.filter(function(p){return !_inact(p);});
 if(players.length===0)return;
 h+='<div style="font-size:9px;font-weight:700;color:#ffd54f;margin:8px 0 2px">'+grp.label+' ('+players.length+')</div>';
 h+='<table style="width:100%;font-size:8px;border-collapse:collapse;color:#e0e0e0">';
@@ -5072,6 +5109,8 @@ var starBadge=p.starter?'<span style="color:#ffd54f;font-size:7px;font-weight:90
 var statusBadge='';
 if(p.status==='injured-reserve'||p.status==='injured_reserve')statusBadge='<span style="color:#ef5350;font-size:7px;font-weight:700;margin-left:2px">IR</span>';
 else if(p.status==='out')statusBadge='<span style="color:#ef5350;font-size:7px;font-weight:700;margin-left:2px">OUT</span>';
+else if(p.status==='doubtful')statusBadge='<span style="color:#ffa726;font-size:7px;font-weight:700;margin-left:2px">D</span>';
+else if(p.status==='questionable')statusBadge='<span style="color:#ffd54f;font-size:7px;font-weight:700;margin-left:2px">Q</span>';
 
 h+='<tr style="border-bottom:1px solid rgba(137,207,240,.03);background:'+bg+'">';
 h+='<td style="padding:2px;'+nameStyle+'">'+p.num+'</td>';
@@ -5676,7 +5715,7 @@ function renderPlayerPropsPanel(roster,teamAbbr,teamStats,oppStats){
 var posKeys=['qb','rb','wr','te','k'];
 var h='<div style="font-size:11px;font-weight:800;color:#bb86fc;margin-bottom:4px">'+teamAbbr+' Player Props</div>';
 /* --- helpers: injury check + per-game usage --- */
-function _isOut(p){var s=((p.status||'')+'').toLowerCase();return s.indexOf('out')>-1||s.indexOf('doubtful')>-1||s.indexOf('injured')>-1||s==='ir'||s.indexOf('reserve')>-1;}
+function _isOut(p){var s=((p.status||'')+'').toLowerCase();return s.indexOf('out')>-1||s.indexOf('doubtful')>-1||s.indexOf('injured')>-1||s==='ir'||s.indexOf('reserve')>-1||s.indexOf('practice')>-1||s.indexOf('pup')>-1||s.indexOf('physically')>-1||s.indexOf('suspend')>-1;}
 function _usage(p){
 var gp=p.gamesPlayed||1;var c=p.statCats||{};
 function val(cat,idx){var t=c[cat]&&c[cat].totals;if(!t||!t[idx])return 0;return t[idx].type==='frac'?(t[idx].num||0):(t[idx].val||0);}
@@ -7308,20 +7347,35 @@ h+='<div class="tc">'+nbaTeamImg(g.aI)+'<div class="ta">'+g.aI.a+'</div><div cla
 h+='<div class="vc">';
 
 /* Score / Status */
-if(g.pg.status==='final'){
+/* v408: NBA quarter board for live AND final games (same style as NFL) */
+if((g.pg.status==='final'||g.pg.status==='live')&&((g.pg.hLinescores||[]).length>0||(g.pg.aLinescores||[]).length>0)){
+var _hL=g.pg.hLinescores||[],_aL=g.pg.aLinescores||[];
+var _np=Math.max(_hL.length,_aL.length);
+var _hasOT=_np>4;
+var _cur=g.pg.status==='live'?(g.pg.period||_np):0;
+var _qv=function(arr,i){return arr[i]!==undefined&&arr[i]!==null?arr[i]:'';};
+var _otSum=function(arr){var t=0,any=false;for(var k=4;k<arr.length;k++){if(arr[k]!==undefined){t+=arr[k]||0;any=true;}}return any?t:'';};
+var _hd=function(i){return _cur===i+1?'color:#ff9800;font-weight:800':'';};
 h+='<table style="width:100%;font-size:9px;border-collapse:collapse;color:#e0e0e0;margin:4px 0">';
-h+='<tr style="color:#89CFF0;font-weight:600"><td></td><td style="text-align:center">Q1</td><td style="text-align:center">Q2</td><td style="text-align:center">Q3</td><td style="text-align:center">Q4</td>';
-if(g.pg.hLinescores&&g.pg.hLinescores.length>4)h+='<td style="text-align:center">OT</td>';
-h+='<td style="text-align:center;font-weight:800">F</td></tr>';
-h+='<tr><td style="font-weight:700">'+g.aI.a+'</td>';
-for(var q=0;q<4;q++)h+='<td style="text-align:center">'+(g.pg.aLinescores&&g.pg.aLinescores[q]||0)+'</td>';
-if(g.pg.hLinescores&&g.pg.hLinescores.length>4)h+='<td style="text-align:center">'+(g.pg.aLinescores&&g.pg.aLinescores[4]||0)+'</td>';
-h+='<td style="text-align:center;font-weight:800;color:'+(g.pg.aScore>g.pg.hScore?'#66bb6a':'#ef5350')+'">'+g.pg.aScore+'</td></tr>';
-h+='<tr><td style="font-weight:700">'+g.hI.a+'</td>';
-for(var q2=0;q2<4;q2++)h+='<td style="text-align:center">'+(g.pg.hLinescores&&g.pg.hLinescores[q2]||0)+'</td>';
-if(g.pg.hLinescores&&g.pg.hLinescores.length>4)h+='<td style="text-align:center">'+(g.pg.hLinescores&&g.pg.hLinescores[4]||0)+'</td>';
-h+='<td style="text-align:center;font-weight:800;color:'+(g.pg.hScore>g.pg.aScore?'#66bb6a':'#ef5350')+'">'+g.pg.hScore+'</td></tr>';
+h+='<tr style="color:#89CFF0;font-weight:600"><td></td>';
+for(var _q=0;_q<4;_q++)h+='<td style="text-align:center;'+_hd(_q)+'">Q'+(_q+1)+'</td>';
+if(_hasOT)h+='<td style="text-align:center;'+(_cur>4?'color:#ff9800;font-weight:800':'')+'">'+(_np>5?(_np-4)+'OT':'OT')+'</td>';
+h+='<td style="text-align:center;font-weight:800;color:#ffd54f">T</td></tr>';
+var _row=function(abbr,arr,sc,oppSc){
+var r='<tr><td style="font-weight:700">'+abbr+'</td>';
+for(var i=0;i<4;i++)r+='<td style="text-align:center;'+_hd(i)+'">'+_qv(arr,i)+'</td>';
+if(_hasOT)r+='<td style="text-align:center;'+(_cur>4?'color:#ff9800;font-weight:800':'')+'">'+_otSum(arr)+'</td>';
+var clr=g.pg.status==='final'?(sc>oppSc?'#66bb6a':'#ef5350'):(sc>oppSc?'#66bb6a':(sc<oppSc?'#ef5350':'#ffd54f'));
+r+='<td style="text-align:center;font-weight:800;color:'+clr+'">'+sc+'</td></tr>';
+return r;
+};
+h+=_row(g.aI.a,_aL,g.pg.aScore,g.pg.hScore);
+h+=_row(g.hI.a,_hL,g.pg.hScore,g.pg.aScore);
 h+='</table>';
+if(g.pg.status==='final')h+='<div style="text-align:center;font-size:10px;font-weight:800;color:#ffd54f">'+(_hasOT?'FINAL/'+(_np>5?(_np-4)+'OT':'OT'):'FINAL')+'</div>';
+else h+='<div style="text-align:center;font-size:9px;color:#ef5350;font-weight:800">🔴 LIVE · '+(g.pg.detail||('Q'+_cur+' '+(g.pg.clock||'')))+'</div>';
+}else if(g.pg.status==='final'){
+h+='<div style="text-align:center;font-size:12px;font-weight:900;color:#e0e0e0">'+g.aI.a+' '+g.pg.aScore+' - '+g.hI.a+' '+g.pg.hScore+'</div>';
 h+='<div style="text-align:center;font-size:10px;font-weight:800;color:#ffd54f">FINAL</div>';
 }else if(g.pg.status==='live'){
 h+='<div style="text-align:center;font-size:14px;margin:4px 0;color:#ef5350;font-weight:900">LIVE: '+g.aI.a+' '+g.pg.aScore+' - '+g.hI.a+' '+g.pg.hScore+'</div>';
@@ -7691,8 +7745,8 @@ g.aStats=aStats;
 games.push(g);
 }
 
-/* Sort by confidence */
-games.sort(function(a,b){return b.pred.conf-a.pred.conf;});
+/* v410: sort by tip-off time (then confidence for same-time games) */
+games.sort(function(a,b){var ta=new Date(a.pg.date).getTime()||0,tb=new Date(b.pg.date).getTime()||0;return ta!==tb?ta-tb:b.pred.conf-a.pred.conf;});
 
 /* Build cards */
 var h='';
@@ -8191,6 +8245,9 @@ return h;
 
 /* --- Wire NBA First Basket v2 buttons --- */
 document.querySelectorAll('.gc[data-gpk^="nba_"]').forEach(function(card){
+/* v409: only one First Basket button per card */
+var _fbs=card.querySelectorAll('.nba-fb-btn');
+if(_fbs.length>0){for(var _i=1;_i<_fbs.length;_i++)_fbs[_i].remove();var _fps=card.querySelectorAll('.nba-fb-panel');for(var _j=1;_j<_fps.length;_j++)_fps[_j].remove();return;}
 var btnRow=null;
 card.querySelectorAll('button.xb').forEach(function(b){
 if(b.textContent==='Notes')btnRow=b.parentElement;
