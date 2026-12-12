@@ -267,6 +267,10 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 #tp-pp table td:first-child,#tp-pp table td:nth-child(2){text-align:left;}
 #tp-pp table td:nth-child(2){width:20%;}
 
+
+/* v421: NBA props table - never cut numbers off */
+.plp-nba-pt td,.plp-nba-pt th{text-overflow:clip!important;}
+.plp-nba-pt td:not(:first-child){white-space:normal!important;overflow:visible!important;}
 </style>
 </head>
 <body>
@@ -7000,6 +7004,15 @@ return players;
 /* Process a team into projection rows */
 function processTeam(tm,ouRatio){
 var pids=Object.keys(tm.players);
+/* v421: keep only players on the current roster who have played for this team recently */
+var _hasR=tm.roster&&Object.keys(tm.roster).length>5;
+var _dates=[];pids.forEach(function(id){(tm.players[id].logs||[]).forEach(function(x){if(x.date&&_dates.indexOf(x.date)<0)_dates.push(x.date);});});
+_dates.sort(function(x,y){return new Date(y)-new Date(x);});
+var _cut=_dates.length>=6?new Date(_dates[5]):null;
+pids=pids.filter(function(id){var p=tm.players[id];
+if(_hasR&&!tm.roster[(p.name||'').toLowerCase()])return false;
+if(!_hasR&&_cut){var last=(p.logs||[]).reduce(function(m,x){var d=new Date(x.date);return d>m?d:m;},new Date(0));if(last<_cut)return false;}
+return true;});
 var hasCached=false;
 var injNames=injuredMap[tm.abbr]||[];
 var result=[];
@@ -7148,7 +7161,7 @@ h+=' <span style="font-size:9px;color:#888;font-weight:400">Proj Total: '+data.t
 if(injNames&&injNames.length>0){
 h+='<div style="font-size:8px;color:#ef5350;margin-bottom:3px">\u{1F6D1} OUT: '+injNames.join(', ')+' (boost redistributed)</div>';
 }
-h+='<table style="width:100%;font-size:9px;border-collapse:collapse;table-layout:fixed">';
+h+='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table class="plp-nba-pt" style="width:100%;min-width:640px;font-size:9px;border-collapse:collapse;table-layout:fixed">';
 h+='<tr style="color:'+color+';font-weight:600;border-bottom:1px solid #333"><th style="width:22%;text-align:left;padding:2px 4px">Player</th><th style="width:7%;text-align:center">PPG</th><th style="width:9%;text-align:center">Proj</th><th style="width:6%;text-align:center;font-size:8px">\u0394</th><th style="width:7%;text-align:center">RPG</th><th style="width:9%;text-align:center">Proj</th><th style="width:7%;text-align:center">APG</th><th style="width:9%;text-align:center">Proj</th><th style="width:7%;text-align:center">3PM</th><th style="width:9%;text-align:center">Proj</th><th style="width:8%;text-align:center">Matchup</th></tr>';
 data.players.forEach(function(p,i){
 var bg=i%2===0?'rgba(255,255,255,.02)':'transparent';
@@ -7188,7 +7201,7 @@ h+='<tr style="background:rgba(137,207,240,.03)"><td colspan="11" style="padding
 }
 }
 });
-h+='</table></div>';
+h+='</table></div></div>';
 return h;
 }
 
@@ -7219,6 +7232,10 @@ var ouRatio=vegasOU>0?(vegasOU/leagueAvgTotal):1.0;
 var hTm={id:hId,abbr:hA,players:pstats['t'+hId]?pstats['t'+hId].players:{},oppStats:aStats,tmStats:hStats,isHome:true,isB2B:hIsB2B};
 var aTm={id:aId,abbr:aA,players:pstats['t'+aId]?pstats['t'+aId].players:{},oppStats:hStats,tmStats:aStats,isHome:false,isB2B:aIsB2B};
 
+/* v421: current rosters, so players who were traded or released don't stay on their old team */
+try{var _rs=await Promise.all([fetchNBARoster(hId).catch(function(){return null;}),fetchNBARoster(aId).catch(function(){return null;})]);
+var _nm=function(r){var o={};if(r)['guards','forwards','centers'].forEach(function(k){(r[k]||[]).forEach(function(p){if(p.name)o[p.name.toLowerCase()]=1;});});return o;};
+hTm.roster=_nm(_rs[0]);aTm.roster=_nm(_rs[1]);}catch(e){}
 var hData=processTeam(hTm,ouRatio);
 var aData=processTeam(aTm,ouRatio);
 var _evId=nbaEventMap[hA+'_'+aA]||nbaEventMap[aA+'_'+hA]||'';
