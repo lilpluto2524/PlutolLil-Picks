@@ -6819,15 +6819,21 @@ rating:rating
 
 /* ===== NBA PROPS TAB RENDERER v3 — O/U + Injury + Home/Away + B2B ===== */
 
-async function renderNBAPropsTab(){
-var el=document.getElementById('tp-pp');
+async function renderNBAPropsTab(_tgt,_gpk){/* v420: optional target element + single game (used by the card Props button) */
+var el=(_tgt&&_tgt.nodeType===1)?_tgt:document.getElementById('tp-pp');
+if(!(_tgt&&_tgt.nodeType===1))_gpk=null;
 if(!el)return;
 el.innerHTML='<div class="ld"><div class="spin"></div> Loading NBA Props v3...</div>';
 
 try{
 var games=nbaBestBets||[];
+if(_gpk)games=games.filter(function(x){return x.gpk===_gpk;});
 if(games.length===0){el.innerHTML='<div class="trk"><div class="trk-sec-title">No NBA games loaded</div></div>';return;}
 
+/* v419: build season game logs for every team on today's slate (only new games are downloaded) */
+try{var _tids=[];games.forEach(function(g){var a=g.hId||(g.pg&&g.pg.hId),b=g.aId||(g.pg&&g.pg.aId);if(a&&_tids.indexOf(a)<0)_tids.push(a);if(b&&_tids.indexOf(b)<0)_tids.push(b);});
+for(var _k=0;_k<_tids.length;_k++){el.innerHTML='<div class="ld"><div class="spin"></div> Loading player game logs... team '+(_k+1)+' of '+_tids.length+'</div>';try{await fetchNBAPlayerStats(_tids[_k]);}catch(e){console.log('game log load failed',_tids[_k],e.message);}}
+}catch(e){}
 var pstats=JSON.parse(localStorage.getItem('plp_nba_pstats')||'{}');
 
 var allPapg=[];
@@ -6867,7 +6873,7 @@ var abbr=(team.team&&team.team.abbreviation)?team.team.abbreviation:(nbaTeamName
 (team.injuries||[]).forEach(function(inj){
 var name=inj.athlete?inj.athlete.displayName:'';
 var status=inj.status||'';
-if(name&&(status==='Out'||status==='Doubtful')){
+if(name&&/out|doubtful/i.test(status)){/* v419: also catches 'Out For Season' etc. */
 if(!injuredMap[abbr])injuredMap[abbr]=[];
 injuredMap[abbr].push(name);
 }
@@ -7011,34 +7017,38 @@ return;
 }
 hasCached=true;
 
-var gp=p.logs.length;
-var totPts=0,totReb=0,totAst=0,tot3pm=0;
-p.logs.forEach(function(lg){totPts+=lg.pts||0;totReb+=lg.reb||0;totAst+=lg.ast||0;tot3pm+=lg.tpm||0;});
-var ppg=totPts/gp;var rpg=totReb/gp;var apg=totAst/gp;var tpm=tot3pm/gp;
-
-var last5=p.logs.slice(-5);
-var l5pts=0;last5.forEach(function(lg){l5pts+=lg.pts||0;});
-var l5ppg=l5pts/last5.length;
-
+/* ===== v419 NBA props engine: game logs, minutes-based, recent form, small-sample pull, light matchup ===== */
+var lg=p.logs.filter(function(x){return (x.min||0)>0;}).slice().sort(function(a,b){return new Date(a.date)-new Date(b.date);});
+if(lg.length<3)return;
+var gp=lg.length;
+var _avg=function(arr,k){var t=0;arr.forEach(function(x){t+=x[k]||0;});return arr.length?t/arr.length:0;};
+var L5=lg.slice(-5),L10=lg.slice(-10);
+var ppg=_avg(lg,'pts'),rpg=_avg(lg,'reb'),apg=_avg(lg,'ast'),tpm=_avg(lg,'tpm');
+var totPts=ppg*gp;
+var mSea=_avg(lg,'min'),m10=_avg(L10,'min'),m5=_avg(L5,'min');
+var projMin=mSea*0.3+m10*0.4+m5*0.3;
+var _r=function(arr,k){var mm=0,kk=0;arr.forEach(function(x){mm+=x.min||0;kk+=x[k]||0;});return mm>0?kk/mm:0;};
+var _rate=function(k){var rS=_r(lg,k),rW=rS*0.45+_r(L10,k)*0.35+_r(L5,k)*0.20;if(gp<10){var w=gp/(gp+3);rW=rW*w+rS*(1-w)*0.9;}return rW;};
 var oppPapg=tm.oppStats.papg||leagueAvgPapg;
-var defRatio=oppPapg/leagueAvgPapg;
-var tmPace=tm.tmStats.pace||100;
-var oppPace=tm.oppStats.pace||100;
-var paceRatio=(tmPace+oppPace)/200;
-var streakMult=l5ppg/Math.max(ppg,1);
-streakMult=Math.max(0.9,Math.min(1.1,streakMult));
-var homeMult=tm.isHome?1.03:0.97;
-var isStarter=(totPts/gp)>=10;
-var b2bMult=1.0;
-if(tm.isB2B){b2bMult=isStarter?0.92:0.96;}
-
-var mult=defRatio*paceRatio*streakMult*homeMult*b2bMult*ouRatio;
-mult=Math.max(0.85,Math.min(1.15,mult));
-
-var projPts=ppg*mult;
-var projReb=rpg*defRatio*paceRatio*homeMult*b2bMult;
-var projAst=apg*paceRatio*streakMult*homeMult*b2bMult;
-var proj3pm=tpm*defRatio*paceRatio*homeMult*b2bMult*ouRatio;
+var defAdj=1+(oppPapg/leagueAvgPapg-1)*0.5;
+var tmPace=tm.tmStats.pace||100,oppPace=tm.oppStats.pace||100;
+var paceRatio=1+(((tmPace+oppPace)/200)-1)*0.5;
+var homeMult=tm.isHome?1.015:0.985;
+var isStarter=mSea>=24;
+var b2bMult=tm.isB2B?(isStarter?0.96:0.98):1.0;
+var ouAdj=1+(ouRatio-1)*0.5;
+var mult=Math.max(0.92,Math.min(1.08,defAdj*paceRatio*homeMult*ouAdj));
+var mHalf=1+(mult-1)*0.5;
+var minP=projMin*b2bMult;
+var projPts=minP*_rate('pts')*mult;
+var projReb=minP*_rate('reb')*mHalf;
+var projAst=minP*_rate('ast')*mHalf;
+var proj3pm=minP*_rate('tpm')*mult;
+var _sd=function(arr,k){var m=_avg(arr,k),v=0;arr.forEach(function(x){v+=Math.pow((x[k]||0)-m,2);});return arr.length>1?Math.sqrt(v/(arr.length-1)):0;};
+var ptsSd=_sd(L10.length>=5?L10:lg,'pts');
+var _ptsLo=Math.max(0,projPts-ptsSd),_ptsHi=projPts+ptsSd;
+var _dir=function(pr,av,thr){var d=pr-av;if(Math.abs(d)<thr)return['\u2022','#888'];return d>0?['\u25B2','#66bb6a']:['\u25BC','#ef5350'];};
+var _dP=_dir(projPts,ppg,Math.max(0.8,ppg*0.06)),_dR=_dir(projReb,rpg,Math.max(0.4,rpg*0.08)),_dA=_dir(projAst,apg,Math.max(0.4,apg*0.08)),_d3=_dir(proj3pm,tpm,0.3);
 
 var pctChange=(projPts-ppg)/Math.max(ppg,1);
 var matchup,mClr;
@@ -7054,10 +7064,9 @@ result.push({
 name:p.name,ppg:ppg,rpg:rpg,apg:apg,tpm:tpm,
 projPts:projPts,projReb:projReb,projAst:projAst,proj3pm:proj3pm,
 delta:projPts-ppg,matchup:matchup,mClr:mClr,starter:isStarter,boostPct:0,
-ptsDir:projPts>ppg?'\u25B2':'\u25BC',rebDir:projReb>rpg?'\u25B2':'\u25BC',
-astDir:projAst>apg?'\u25B2':'\u25BC',tpmDir:proj3pm>tpm?'\u25B2':'\u25BC',
-ptsDirClr:projPts>ppg?'#66bb6a':'#ef5350',rebDirClr:projReb>rpg?'#66bb6a':'#ef5350',
-astDirClr:projAst>apg?'#66bb6a':'#ef5350',tpmDirClr:proj3pm>tpm?'#66bb6a':'#ef5350'
+ptsDir:_dP[0],rebDir:_dR[0],astDir:_dA[0],tpmDir:_d3[0],
+ptsDirClr:_dP[1],rebDirClr:_dR[1],astDirClr:_dA[1],tpmDirClr:_d3[1],
+ptsLo:_ptsLo,ptsHi:_ptsHi,projMin:minP,gp:gp
 });
 }
 });
@@ -7068,8 +7077,8 @@ var totalHealthy=0;
 result.forEach(function(p){totalHealthy+=p.ppg;});
 result.forEach(function(p){
 var share=totalHealthy>0?(p.ppg/totalHealthy):0;
-var boost=Math.min(injuredPPG*share,5.0);
-p.projPts+=boost*ouRatio;
+var boost=Math.min(injuredPPG*share*0.5,3.0);/* v419: half of an absent player's points get redistributed, max +3 */
+p.projPts+=boost;
 p.delta=p.projPts-p.ppg;
 p.boostPct=(boost/Math.max(p.ppg,1))*100;
 p.ptsDir=p.projPts>p.ppg?'\u25B2':'\u25BC';
@@ -7150,7 +7159,7 @@ var deltaClr=p.delta>2?'#66bb6a':p.delta>0?'#81d4fa':p.delta>-2?'#ffd54f':p.delt
 h+='<tr style="border-bottom:1px solid #1a1a2e;background:'+bg+'">';
 h+='<td style="padding:2px;text-align:left;font-weight:600">'+p.name+star+boost+'</td>';
 h+='<td style="text-align:center">'+p.ppg.toFixed(1)+'</td>';
-h+='<td style="text-align:center;color:'+p.ptsDirClr+'">'+p.projPts.toFixed(1)+' '+p.ptsDir+'</td>';
+h+='<td style="text-align:center;color:'+p.ptsDirClr+'">'+p.projPts.toFixed(1)+' '+p.ptsDir+(p.ptsLo!==undefined?'<div style="font-size:7px;color:#888">'+p.ptsLo.toFixed(0)+'\u2013'+p.ptsHi.toFixed(0)+(p.projMin?' \u00B7 '+p.projMin.toFixed(0)+' min':'')+'</div>':'')+'</td>';
 h+='<td style="text-align:center;color:'+deltaClr+';font-weight:700;font-size:8px">'+deltaStr+'</td>';
 h+='<td style="text-align:center">'+p.rpg.toFixed(1)+'</td>';
 h+='<td style="text-align:center;color:'+p.rebDirClr+'">'+p.projReb.toFixed(1)+' '+p.rebDir+'</td>';
@@ -7184,7 +7193,7 @@ return h;
 }
 
 /* ===== RENDER ALL GAMES ===== */
-var h='<div class="trk"><div class="trk-sec-title" style="font-size:16px;margin-bottom:8px">NBA Player Props <span style="font-size:10px;color:#888">v3 \u2014 O/U + Injury + Home/Away + B2B</span></div>';
+var h=_gpk?'<div>':'<div class="trk"><div class="trk-sec-title" style="font-size:16px;margin-bottom:8px">NBA Player Props <span style="font-size:10px;color:#888">v4 \u2014 game logs + recent form + minutes</span></div>';
 
 for(var gi=0;gi<games.length;gi++){
 var g=games[gi];
@@ -8339,6 +8348,24 @@ card.appendChild(pn);
 lb.addEventListener('click',function(){if(pn.style.display==='block'){pn.style.display='none';return;}pn.style.display='block';window.plpLoadNBALiveStats(evId,pn);});
 });
 
+/* --- v420: per-game Props button (same engine as the Props tab, this game only) --- */
+document.querySelectorAll('.gc[data-gpk^="nba_"]').forEach(function(card){
+if(card.querySelector('.nba-pp-btn'))return;
+var btnRow=null;
+card.querySelectorAll('button.xb').forEach(function(b){if(b.textContent==='Notes')btnRow=b.parentElement;});
+if(!btnRow)return;
+var gpk=card.getAttribute('data-gpk');
+var pb=document.createElement('button');pb.className='xb nba-pp-btn';pb.textContent='Props';pb.style.marginLeft='4px';pb.style.color='#bb86fc';
+btnRow.appendChild(pb);
+var pp=document.createElement('div');pp.className='nba-pp-panel';pp.style.cssText='display:none;margin-top:6px;padding:8px;background:rgba(0,0,0,.3);border-radius:8px;border:1px solid rgba(187,134,252,.15);overflow-x:auto';
+card.appendChild(pp);
+pb.addEventListener('click',function(){
+if(pp.style.display==='block'){pp.style.display='none';return;}
+pp.style.display='block';
+renderNBAPropsTab(pp,gpk);
+});
+});
+
 /* --- Wire NBA First Basket v2 buttons --- */
 document.querySelectorAll('.gc[data-gpk^="nba_"]').forEach(function(card){
 /* v409: only one First Basket button per card */
@@ -8386,7 +8413,7 @@ var abbr=(team.team&&team.team.abbreviation)?team.team.abbreviation:(({'Atlanta 
 (team.injuries||[]).forEach(function(inj){
 var name=inj.athlete?inj.athlete.displayName:'';
 var status=inj.status||'';
-if(name&&(status==='Out'||status==='Doubtful')){
+if(name&&/out|doubtful/i.test(status)){/* v419: also catches 'Out For Season' etc. */
 if(!injuredMap[abbr])injuredMap[abbr]=[];
 injuredMap[abbr].push(name);
 }
