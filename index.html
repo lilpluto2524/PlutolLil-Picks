@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v433</title>
+<title>PlutoLil Picks v434</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -276,7 +276,7 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 <body>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v433</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v434</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="ref-btn">Refresh</button>
@@ -322,7 +322,7 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 <div class="so-btns"><button class="so-btn" id="so-copy">Copy to Clipboard</button><button class="so-btn" id="so-close">Close</button></div>
 </div>
 <script>
-var PLP_VERSION='v433'; /* shown in the header + browser tab */
+var PLP_VERSION='v434'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -576,9 +576,9 @@ var nflTrk={
 d:{p:[]},
 init:function(){var s=localStorage.getItem('plp_nfl_trk93');if(s)this.d=JSON.parse(s);
 /* v415: re-grade NFL spreads already scored with the old home-only rule (once per pick) */
-var _ch=0;(this.d.p||[]).forEach(function(e){if(e._v415||!e.bl||e.hSc===null||e.hSc===undefined||e.bl.spread===undefined||e.bl.spread===null)return;
-var spVal=Math.abs(e.bl.spread),m=e.hSc-e.aSc;var fav=e.bl.spFav||(e.bl.spread<0?e.hT:(e.bl.spread>0?e.aT:e.pk));var fm=(fav===e.hT)?m:-m;
-var nw=fm>spVal?true:(fm===spVal?null:false);if(nw!==e.bl.spW){e.bl.spW=nw;_ch++;}e._v415=true;});
+var _ch=0;(this.d.p||[]).forEach(function(e){if(e._v434||!e.bl||e.hSc===null||e.hSc===undefined||e.bl.spread===undefined||e.bl.spread===null)return;
+var _cv=(e.hSc-e.aSc)+e.bl.spread;/* v434: home team +/- spread, as shown on the card */
+var nw=_cv>0?true:(_cv<0?false:null);if(nw!==e.bl.spW){e.bl.spW=nw;_ch++;}e._v434=true;});
 if(_ch){console.log('NFL spread re-grade: '+_ch+' picks corrected');}localStorage.setItem('plp_nfl_trk93',JSON.stringify(this.d));},
 save:function(){localStorage.setItem('plp_nfl_trk93',JSON.stringify(this.d));},
 add:function(gpk,pick,hT,aT,conf,bl){
@@ -598,10 +598,10 @@ var spVal=Math.abs(e.bl.spread);
 var margin=hSc-aSc;
 /* v415: NFL spread is saved as away-minus-home (negative = home favored) with no spFav,
    so the old code always graded it as if the HOME team was favored. Work out the favorite from the sign. */
-var spFav=e.bl.spFav||(e.bl.spread<0?e.hT:(e.bl.spread>0?e.aT:e.pk));
-var favMargin=(spFav===e.hT)?margin:-margin;
-e.bl.spW=(favMargin>spVal);
-if(favMargin===spVal)e.bl.spW=null;
+/* v434: grade the line exactly as the Spread box shows it: "+2.0 NE" = home team +2.
+   spread = away minus home projected score, so home covers when (home margin + spread) > 0 */
+var _cv=(hSc-aSc)+e.bl.spread;
+e.bl.spW=_cv>0?true:(_cv<0?false:null);
 }
 if(e.bl&&e.bl.ouLine!==undefined&&e.bl.ouLine!==null){
 var totalPts=hSc+aSc;
