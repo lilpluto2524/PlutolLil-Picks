@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v9.3</title>
+<title>PlutoLil Picks v427</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -276,7 +276,7 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 <body>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span style="font-size:10px;font-weight:400">v9.3</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v427</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="ref-btn">Refresh</button>
@@ -293,6 +293,7 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 <div class="tab" data-t="tk">Tracker</div>
 <div class="tab" data-t="bb">Best Bets</div>
 <div class="tab" data-t="pp">Props</div>
+<div class="tab" data-t="lp">Live Props</div>
 <div class="tab" data-t="py">Parlays</div>
 <div class="tab" data-t="an">Analytics</div>
 <div class="tab" data-t="rp">Reports</div>
@@ -303,6 +304,7 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 <div class="tp" id="tp-tk"></div>
 <div class="tp" id="tp-bb"></div>
 <div class="tp" id="tp-pp"></div>
+<div class="tp" id="tp-lp"></div>
 <div class="tp" id="tp-py"></div>
 <div class="tp" id="tp-an"></div>
 <div class="tp" id="tp-rp"></div>
@@ -320,6 +322,7 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 <div class="so-btns"><button class="so-btn" id="so-copy">Copy to Clipboard</button><button class="so-btn" id="so-close">Close</button></div>
 </div>
 <script>
+var PLP_VERSION='v427'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -2696,6 +2699,88 @@ this.textContent='Saved \u2713';this.disabled=true;
 }catch(e){el.innerHTML='<div class="no-data">Could not build parlays: '+e.message+'</div>';}
 }
 
+/* ===== v424: LIVE PROPS TAB (NBA) — live stats vs projection + saved parlay legs ===== */
+var _plpLPTimer=null;
+async function renderLiveProps(){
+var el=document.getElementById('tp-lp');if(!el)return;
+if(_plpLPTimer){clearTimeout(_plpLPTimer);_plpLPTimer=null;}
+if(SPORT!=='nba'){el.innerHTML='<div class="trk"><div class="trk-sec-title">Live Props</div><div class="no-data">Live Props is NBA only for now. Switch to NBA.</div></div>';return;}
+var games=(window._plpNBAGamesForDigest&&window._plpNBAGamesForDigest.length)?window._plpNBAGamesForDigest:((typeof nbaBestBets!=='undefined'&&nbaBestBets)||[]);
+if(!el.innerHTML||el.innerHTML.indexOf('plp-lp-wrap')<0)el.innerHTML='<div class="ld"><div class="spin"></div> Loading live props...</div>';
+if(!games.length){el.innerHTML='<div class="trk"><div class="trk-sec-title">Live Props</div><div class="no-data">No NBA games loaded. Open the NBA Games tab for today first.</div></div>';return;}
+var avg=function(a,k){var t=0;a.forEach(function(x){t+=x[k]||0;});return a.length?t/a.length:0;};
+var proj=function(tid,pid){var c=NBAPlayerStatsCache['t'+tid];var p=c&&c.players&&c.players[pid];if(!p)return null;
+var lg=(p.logs||[]).filter(function(x){return (x.min||0)>0;}).sort(function(a,b){return new Date(a.date)-new Date(b.date);});if(lg.length<3)return null;
+var L10=lg.slice(-10),L5=lg.slice(-5),o={};['pts','reb','ast','tpm','min'].forEach(function(k){o[k]=avg(lg,k)*0.45+avg(L10,k)*0.35+avg(L5,k)*0.20;});return o;};
+var legs=[];
+(PM.d.parlays||[]).forEach(function(p){if(p.result)return;(p.legs||[]).forEach(function(l){if(l.pid&&l.stat&&l.gpk)legs.push(l);});});
+var LBL={pts:'PTS',reb:'REB',ast:'AST',tpm:'3PM'};
+var anyLive=false;
+var h='<div class="trk plp-lp-wrap"><div style="display:flex;justify-content:space-between;align-items:center"><div class="trk-sec-title" style="font-size:16px">Live Props</div><span style="font-size:9px;color:#888">Updated '+new Date().toLocaleTimeString()+'</span></div>';
+h+='<div style="font-size:9px;color:#888;margin-bottom:8px">Live stat vs the app\'s projection. "Pace" is where he\'s on track to finish based on minutes played. Bars fill toward the projection, or toward the line for saved parlay legs.</div>';
+var order=games.slice().sort(function(a,b){var r=function(g){return g.pg.status==='live'?0:(g.pg.status==='final'?2:1);};return r(a)-r(b);});
+for(var gi=0;gi<order.length;gi++){
+var g=order[gi];var st=g.pg.status;
+if(st!=='live'&&st!=='final'){h+='<div class="gc" style="padding:8px;margin-bottom:6px;opacity:.6"><span style="font-weight:800;color:#89CFF0">'+g.aI.a+' @ '+g.hI.a+'</span> <span style="font-size:9px;color:#888">tips off '+new Date(g.pg.date).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'</span></div>';continue;}
+if(st==='live')anyLive=true;
+var d=null;try{d=await fetch('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event='+g.id).then(function(r){return r.json();});}catch(e){}
+var bs=(d&&d.boxscore&&d.boxscore.players)||[];
+var detail='';try{detail=d.header.competitions[0].status.type.shortDetail;}catch(e){detail=g.pg.detail||'';}
+h+='<div class="gc" style="padding:10px;margin-bottom:10px">';
+h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-size:13px;font-weight:900;color:#89CFF0">'+g.aI.a+' '+(g.pg.aScore||0)+' @ '+g.hI.a+' '+(g.pg.hScore||0)+'</span><span style="font-size:9px;font-weight:800;color:'+(st==='live'?'#ef5350':'#ffd54f')+'">'+(st==='live'?'\uD83D\uDD34 ':'')+detail+'</span></div>';
+var gameLegs=legs.filter(function(l){return l.gpk===g.gpk;});
+bs.forEach(function(t){
+var tid=t.team.id,ab=t.team.abbreviation;
+var s0=(t.statistics||[])[0]||{};var lb=s0.labels||[];var ix=function(x){return lb.indexOf(x);};
+var rows=[];
+(s0.athletes||[]).forEach(function(a){
+if(!a.stats||!a.stats.length)return;
+var min=parseFloat(a.stats[ix('MIN')])||0;
+var pid=a.athlete.id;var pr=proj(tid,pid);
+var tp=String(a.stats[ix('3PT')]||'0-0').split('-')[0];
+var live={pts:parseFloat(a.stats[ix('PTS')])||0,reb:parseFloat(a.stats[ix('REB')])||0,ast:parseFloat(a.stats[ix('AST')])||0,tpm:parseFloat(tp)||0};
+var myLegs=gameLegs.filter(function(l){return String(l.pid)===String(pid);});
+if(!pr&&!myLegs.length)return;
+if(min===0&&!myLegs.length&&!(a.starter))return;
+rows.push({a:a,min:min,pr:pr,live:live,legs:myLegs});
+});
+if(!rows.length)return;
+rows.sort(function(x,y){return (y.legs.length-x.legs.length)||((y.pr?y.pr.pts:0)-(x.pr?x.pr.pts:0));});
+h+='<div style="font-size:10px;font-weight:800;color:#ffd54f;margin:6px 0 2px">'+ab+'</div>';
+rows.forEach(function(r){
+var pm=r.pr&&r.pr.min>0?r.pr.min:30;
+h+='<div style="padding:5px 0;border-top:1px solid rgba(137,207,240,.06)">';
+h+='<div style="display:flex;justify-content:space-between;font-size:10px"><span style="font-weight:700;color:#e0e0e0">'+r.a.athlete.displayName+(r.legs.length?' <span style="color:#bb86fc;font-size:8px">\u2B50 PARLAY</span>':'')+'</span><span style="color:#888;font-size:9px">'+r.min+' / ~'+pm.toFixed(0)+' min</span></div>';
+h+='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:3px">';
+['pts','reb','ast','tpm'].forEach(function(k){
+var lv=r.live[k];var leg=r.legs.find(function(l){return l.stat===k;});
+var target=leg?leg.line:(r.pr?r.pr[k]:0);
+var pace=(r.min>0&&st==='live')?lv/r.min*pm:lv;
+var pct=target>0?Math.min(100,lv/target*100):0;
+var hit=target>0&&lv>=target;
+var onPace=target>0&&pace>=target;
+var clr=hit?'#66bb6a':(st==='final'?'#ef5350':(onPace?'#81d4fa':'#ffa726'));
+/* v425: finished games show every miss in red with an X (not grey) */
+var miss=st==='final'&&target>0&&!hit;
+h+='<div style="background:rgba(137,207,240,.04);border-radius:4px;padding:3px 4px;'+(leg?'border:1px solid #bb86fc':'')+'">';
+h+='<div style="display:flex;justify-content:space-between;font-size:8px;color:#888"><span>'+LBL[k]+(leg?' '+leg.line+'+':'')+'</span><span>'+(target?target.toFixed(1):'-')+'</span></div>';
+h+='<div style="font-size:13px;font-weight:900;color:'+clr+';font-variant-numeric:tabular-nums">'+lv+(hit?' \u2713':(miss?' \u2717':''))+'</div>';
+h+='<div style="height:3px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden"><div style="height:3px;width:'+pct.toFixed(0)+'%;background:'+clr+'"></div></div>';
+if(st==='live'&&target>0&&!hit)h+='<div style="font-size:7px;color:#888;margin-top:1px">pace '+pace.toFixed(1)+'</div>';
+h+='</div>';
+});
+h+='</div></div>';
+});
+});
+if(!bs.length)h+='<div style="font-size:9px;color:#888">No box score yet.</div>';
+h+='</div>';
+}
+h+='<div style="text-align:center;margin:8px 0"><button class="xb" id="lp-refresh">Refresh</button>'+(anyLive?' <span style="font-size:8px;color:#666">auto-updates every 60s while this tab is open</span>':'')+'</div></div>';
+el.innerHTML=h;
+var rb=document.getElementById('lp-refresh');if(rb)rb.addEventListener('click',renderLiveProps);
+if(anyLive)_plpLPTimer=setTimeout(function(){var on=document.querySelector('.tab.on[data-t="lp"]');if(on&&SPORT==='nba')renderLiveProps();},60000);
+}
+
 /* ===== SMART PARLAY GENERATOR ===== */
 async function generateSmartParlays(){
 var resultsEl=document.getElementById('parlay-builder-results');
@@ -4032,6 +4117,7 @@ if(panel)panel.classList.add('on');
 if(target==='tk')renderTracker();
 if(target==='bb')renderBestBets();
 if(target==='pp')renderPropsTab();
+if(target==='lp')renderLiveProps();
 if(target==='py')renderParlays();
 if(target==='an')renderAnalytics();
 if(target==='rp')renderReports();
@@ -6339,6 +6425,8 @@ return NBA_LOGOS[abbr]||'';
 var nbaTrk={
 d:{p:[]},
 init:function(){var s=localStorage.getItem('plp_nba_trk93');this.d=s?JSON.parse(s):{p:[]};if(!this.d.p)this.d.p=[];
+/* v427: spread confidence for picks saved without it (follows the pick's ML confidence) */
+this.d.p.forEach(function(e){if(e.bl&&!e.bl.spConf){var c=parseFloat(e.c)||0;e.bl.spConf=c>0.3?'HIGH':(c>0.15?'MED':'LOW');}});
 /* v411: convert old confidence (winner prob) to edge, once per pick */
 var _ch=false;this.d.p.forEach(function(e){if(e._v411)return;var p=parseFloat(e.c)||0.5;if(p>=0.5&&p<=1){var lo=Math.log(Math.max(0.001,p)/Math.max(0.001,1-p))*4;p=Math.min(0.85,1/(1+Math.exp(-lo)));e.c=Math.round((2*p-1)*1000)/1000;}e._v411=true;_ch=true;});if(_ch)this.save();},
 save:function(){localStorage.setItem('plp_nba_trk93',JSON.stringify(this.d));},
@@ -6517,6 +6605,10 @@ var us=comp.competitors.find(function(c){return parseInt(c.id)===parseInt(teamId
 if(us&&us.winner===true)rW++;
 });
 stats.l10Wpct=recent.length>0?(rW/recent.length):0.5;
+/* v426: last-5 scoring (for the O/U lean) */
+var _l5=recent.slice(-5),_p5=0,_a5=0;
+_l5.forEach(function(ev){var cp=ev.competitions&&ev.competitions[0];if(!cp)return;(cp.competitors||[]).forEach(function(c){var v=parseInt(c.score&&c.score.value!==undefined?c.score.value:c.score)||0;if(parseInt(c.id)===parseInt(teamId))_p5+=v;else _a5+=v;});});
+if(_l5.length){stats.l5Ppg=_p5/_l5.length;stats.l5Papg=_a5/_l5.length;stats.l5n=_l5.length;}
 }catch(e){return{ppg:0,papg:0,rpg:0,apg:0,fgPct:0,fg3Pct:0,ftPct:0,topg:0,stlpg:0,blkpg:0,pace:0,schedPpg:0,restDays:0,l10Wpct:0.5};}
 return stats;
 }catch(e){return{ppg:0,papg:0,rpg:0,apg:0,fgPct:0,fg3Pct:0,ftPct:0,topg:0,stlpg:0,blkpg:0,pace:0,schedPpg:0,restDays:0,l10Wpct:0.5};}
@@ -6524,6 +6616,14 @@ return stats;
 
 
 
+/* v426: O/U lean vs the MODEL total, from both teams' last-5 scoring */
+function plpNBAOuLean(g){
+var mt=(g.pred&&g.pred.modelTotal)||0;var h=g.hStats||{},a=g.aStats||{};
+if(!mt||!h.l5Ppg||!a.l5Ppg)return {pk:null,recent:0,gap:0,conf:''};
+var hExp=(h.l5Ppg+a.l5Papg)/2,aExp=(a.l5Ppg+h.l5Papg)/2;
+var recent=hExp+aExp,gap=recent-mt;
+return {pk:gap>=0?'Over':'Under',recent:recent,gap:gap,conf:Math.abs(gap)>=6?'HIGH':(Math.abs(gap)>=3?'MED':'LOW')};
+}
 function nbaPredict(hStats,aStats,hRec,aRec,odds,hInj,aInj){
 var f={};
 
@@ -7427,7 +7527,8 @@ var confLabel=pred.conf>0.25?'SMASH':pred.conf>0.15?'GOOD':pred.conf>0.08?'LEAN'
 var confCls=pred.conf>0.25?'hi':pred.conf>0.15?'md':'lo';
 var confClr=pred.conf>0.25?'#66bb6a':pred.conf>0.15?'#ffd54f':pred.conf>0.08?'#ff9800':'#ef5350';
 var modelTotal=g.pred.modelTotal||0;
-var ouPk=modelTotal>g.odds.ouLine?'Over':'Under';
+var _ouL=plpNBAOuLean(g);
+var ouPk=g.odds.ouLine?(modelTotal>g.odds.ouLine?'Over':'Under'):(_ouL.pk||'Over');/* v426: no Vegas line -> recent-form lean vs model */
 
 /* Glow + Result Detection */
 var te=nbaTrk.d.p.find(function(e){return e.g===g.gpk;});
@@ -7551,10 +7652,15 @@ var modelSpread=g.pred.modelSpread||0;var spTeam=pk;var spSign=(modelSpread>0&&p
 
 /* O/U Box */
 var ouConf='';
+if(!g.odds.ouLine&&_ouL.pk){
+var _oc=_ouL.conf==='HIGH'?'#66bb6a':(_ouL.conf==='MED'?'#ffa726':'#ef5350');
+ouConf='<div style="font-size:9px;font-weight:900;color:'+(_ouL.pk==='Over'?'#66bb6a':'#ef5350')+'">'+(_ouL.pk==='Over'?'\u25B2 OVER':'\u25BC UNDER')+'</div><div style="font-size:7px;color:#888">L5 pace '+_ouL.recent.toFixed(1)+' ('+(_ouL.gap>=0?'+':'')+_ouL.gap.toFixed(1)+')</div><div style="font-size:7px;font-weight:800;color:'+_oc+'">'+_ouL.conf+'</div>';
+}else{
 var ouGap=Math.abs(modelTotal-(g.odds.ouLine||0));
 if(ouGap>=3)ouConf='<div style="font-size:7px;color:#66bb6a;font-weight:800">HIGH</div>';
 else if(ouGap>=1.5)ouConf='<div style="font-size:7px;color:#ffa726;font-weight:800">MED</div>';
 else ouConf='<div style="font-size:7px;color:#ef5350;font-weight:800">LOW</div>';
+}
 h+='<div class="bx" style="'+(ouResult==='ouW'?'border:2px solid #66bb6a;box-shadow:0 0 6px rgba(102,187,106,0.4)':(ouResult==='ouL'?'border:2px solid #ef5350;box-shadow:0 0 6px rgba(239,83,80,0.4)':(ouResult==='ouP'?'border:2px solid #888;box-shadow:0 0 6px rgba(136,136,136,0.4)':'')))+'"><div class="bt">Model O/U</div><div class="bv">'+modelTotal.toFixed(1)+'</div>'+ouConf+'</div>';
 
 /* Model Total Box */
@@ -8060,8 +8166,18 @@ if(!nbaTrk.d.p.find(function(e){return e.g===g.gpk;}))
 var pk=pred.hp>=pred.ap?g.hI.a:g.aI.a;
 var ms=g.pred.modelSpread||0;
 var mt=g.pred.modelTotal||0;
-var ouPk=mt>(g.odds.ouLine||0)?'Over':'Under';
-nbaTrk.add(g.gpk,pk,g.hI.a,g.aI.a,pred.conf,{spread:ms,ouLine:g.odds.ouLine||0,ouPk:ouPk,hML:g.odds.hML||0,aML:g.odds.aML||0,mt:mt});}
+var _lean=plpNBAOuLean(g);
+var ouPk=g.odds.ouLine?(mt>g.odds.ouLine?'Over':'Under'):(_lean.pk||'Over');/* v426 */
+/* v427: save O/U + spread confidence so the tracker can split HIGH / MED / LOW */
+var _ouConf=g.odds.ouLine?(Math.abs(mt-g.odds.ouLine)>=3?'HIGH':(Math.abs(mt-g.odds.ouLine)>=1.5?'MED':'LOW')):(_lean.conf||'LOW');
+var _spConf=pred.conf>0.3?'HIGH':(pred.conf>0.15?'MED':'LOW');
+nbaTrk.add(g.gpk,pk,g.hI.a,g.aI.a,pred.conf,{spread:ms,ouLine:g.odds.ouLine||0,ouPk:ouPk,hML:g.odds.hML||0,aML:g.odds.aML||0,mt:mt,ouConf:_ouConf,spConf:_spConf,ouRecent:_lean.recent||0,ouGap:_lean.gap||0});}
+else{/* v427: fill confidence on picks saved before this version */
+var _te=nbaTrk.d.p.find(function(e){return e.g===g.gpk;});
+if(_te&&_te.bl){var _ln=plpNBAOuLean(g);
+if(!_te.bl.ouConf)_te.bl.ouConf=_te.bl.ouLine?(Math.abs((_te.bl.mt||0)-_te.bl.ouLine)>=3?'HIGH':(Math.abs((_te.bl.mt||0)-_te.bl.ouLine)>=1.5?'MED':'LOW')):(_ln.conf||'LOW');
+if(!_te.bl.spConf)_te.bl.spConf=_te.c>0.3?'HIGH':(_te.c>0.15?'MED':'LOW');}
+}
 });
 nbaTrk.save();
 
