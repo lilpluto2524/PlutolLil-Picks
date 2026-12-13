@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v427</title>
+<title>PlutoLil Picks v433</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -276,7 +276,7 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 <body>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v427</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v433</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="ref-btn">Refresh</button>
@@ -322,7 +322,7 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 <div class="so-btns"><button class="so-btn" id="so-copy">Copy to Clipboard</button><button class="so-btn" id="so-close">Close</button></div>
 </div>
 <script>
-var PLP_VERSION='v427'; /* shown in the header + browser tab */
+var PLP_VERSION='v433'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -2487,8 +2487,11 @@ bets.forEach(function(g){
 if(!g.pred)return;
 var confGap=Math.abs(g.pred.hp-g.pred.ap);
 var mlConf=confGap>0.15?'HIGH':(confGap>0.08?'MED':'LOW');
-var ouGap=Math.abs((g.pred.modelTotal||0)-((g.bl&&g.bl.ouLine)||0));
-var ouConf=ouGap>=1.0?'HIGH':(ouGap>=0.4?'MED':'LOW');
+/* v429: NFL keeps its model total in g.bl, NBA in g.pred */
+var _mtAll=(g.bl&&g.bl.modelTotal)||g.pred.modelTotal||0;
+var _lnAll=(g.bl&&g.bl.ouLine)||0;
+var ouGap=(_mtAll&&_lnAll)?Math.abs(_mtAll-_lnAll):0;
+var ouConf=ouGap>=3?'HIGH':(ouGap>=1.5?'MED':'LOW');
 var spConf=confGap>0.15?'HIGH':(confGap>0.08?'MED':'LOW');
 var hA=g.hI?g.hI.a:'HOME';var aA=g.aI?g.aI.a:'AWAY';
 var matchup=aA+' @ '+hA;
@@ -2503,13 +2506,16 @@ var spDisplay=Math.abs(ms).toFixed(1);
 if(mlConf==='HIGH')zones.push({g:g,type:'ML',pick:pk,conf:g.pred.conf,label:'ML SMASH',cls:'hi',matchup:matchup,time:time});
 if(mlConf==='MED')zones.push({g:g,type:'ML',pick:pk,conf:g.pred.conf,label:'ML GOOD',cls:'md',matchup:matchup,time:time});
 if(ms!==0)zones.push({g:g,type:'SPREAD',pick:pk+' '+(pk===spTeam?'-':'+')+spDisplay,conf:confGap,label:spConf==='HIGH'?'SP SMASH':'SP GOOD',cls:spConf==='HIGH'?'hi':'md',matchup:matchup,time:time});
-if(mt>0)zones.push({g:g,type:'O/U',pick:mt>220?'OVER '+mt:'UNDER '+mt,conf:Math.abs(mt-220),label:'O/U MODEL',cls:'md',matchup:matchup,time:time});
+/* v429: NBA O/U = recent-form lean vs the model total (same as the game card) */
+var _ln=(typeof plpNBAOuLean==='function')?plpNBAOuLean(g):{pk:null};
+if(mt>0&&_ln.pk&&_ln.conf!=='LOW')zones.push({g:g,type:'O/U',pick:_ln.pk.toUpperCase()+' '+mt.toFixed(1),conf:Math.abs(_ln.gap)/10,label:'O/U '+_ln.conf,cls:_ln.conf==='HIGH'?'hi':'md',matchup:matchup,time:time});
 }else{
 if(mlConf==='HIGH')zones.push({g:g,type:'ML',pick:g.pick,conf:g.pred.conf,label:'ML HIGH',cls:'hi',matchup:matchup,time:time});
 if(mlConf==='MED')zones.push({g:g,type:'ML',pick:g.pick,conf:g.pred.conf,label:'ML MED',cls:'md',matchup:matchup,time:time});
-if(ouConf==='HIGH')zones.push({g:g,type:'O/U',pick:(g.pred.modelTotal>220?'OVER':'UNDER')+' '+Math.round(g.pred.modelTotal),conf:ouGap,label:'O/U HIGH',cls:'hi',matchup:matchup,time:time});
-if(ouConf==='LOW')zones.push({g:g,type:'O/U',pick:(g.pred.modelTotal>220?'OVER':'UNDER')+' '+Math.round(g.pred.modelTotal),conf:ouGap,label:'O/U LOW',cls:'lo',matchup:matchup,time:time});
-if(spConf==='LOW')zones.push({g:g,type:'SPREAD',pick:(ms>0?g.hI.a:g.aI.a)+' -'+Math.abs(ms),conf:confGap,label:'SP LOW',cls:'lo',matchup:matchup,time:time});
+/* v429: NFL O/U uses the card's pick + line; spread uses the card's spread text */
+var _ouPk=g.bl&&g.bl.ouPk,_ouL=g.bl&&g.bl.ouLine;
+if(_ouPk&&_ouL&&(ouConf==='HIGH'||ouConf==='MED'))zones.push({g:g,type:'O/U',pick:String(_ouPk).toUpperCase()+' '+_ouL+' (model '+(_mtAll?_mtAll.toFixed(1):'-')+')',conf:ouGap/10,label:'O/U '+ouConf,cls:ouConf==='HIGH'?'hi':'md',matchup:matchup,time:time});
+if(spConf!=='LOW'&&g.bl&&g.bl.spTxt)zones.push({g:g,type:'SPREAD',pick:g.bl.spTxt,conf:confGap,label:'SP '+spConf,cls:spConf==='HIGH'?'hi':'md',matchup:matchup,time:time});
 }
 });
 
@@ -2590,7 +2596,7 @@ h+='</div>';
 
 if(SPORT==='nfl'){
 h+='<div id="parlay-builder-section">';
-h+='<div style="text-align:center;margin:12px 0"><button class="xb" id="build-parlays-btn" style="background:#89CFF0;color:#0a0a23;font-weight:800;padding:8px 16px;border-radius:6px;font-size:11px">🏈 Generate Smart Parlays</button></div>';
+h+='<div style="text-align:center;margin:12px 0"><button class="xb" id="build-parlays-btn" style="background:#89CFF0;color:#0a0a23;font-weight:800;padding:8px 16px;border-radius:6px;font-size:11px">🏈 Build Same Game Parlays</button></div>';
 h+='<div id="parlay-builder-results"></div>';
 h+='</div>';
 }
@@ -2608,9 +2614,9 @@ if(buildBtn){
 buildBtn.addEventListener('click',function(){
 buildBtn.textContent='⏳ Crunching matchups...';
 buildBtn.disabled=true;
-var parlayFn=SPORT==='nba'?generateNBASGPs:generateSmartParlays;/* v422 */
+var parlayFn=SPORT==='nba'?generateNBASGPs:generateNFLSGPs;/* v428 */
 parlayFn().then(function(){
-buildBtn.textContent=SPORT==='nba'?'🏀 Refresh Same Game Parlays':'🏈 Refresh Smart Parlays';
+buildBtn.textContent=SPORT==='nba'?'🏀 Refresh Same Game Parlays':'🏈 Refresh Same Game Parlays';
 buildBtn.disabled=false;
 });
 });
@@ -2704,7 +2710,8 @@ var _plpLPTimer=null;
 async function renderLiveProps(){
 var el=document.getElementById('tp-lp');if(!el)return;
 if(_plpLPTimer){clearTimeout(_plpLPTimer);_plpLPTimer=null;}
-if(SPORT!=='nba'){el.innerHTML='<div class="trk"><div class="trk-sec-title">Live Props</div><div class="no-data">Live Props is NBA only for now. Switch to NBA.</div></div>';return;}
+if(SPORT==='nfl'){if(!el.innerHTML||el.innerHTML.indexOf('plp-lp-wrap')<0)el.innerHTML='<div class="ld"><div class="spin"></div> Loading NFL live props...</div>';var _nl=await renderNFLLiveProps(el);if(_nl)_plpLPTimer=setTimeout(function(){var on=document.querySelector('.tab.on[data-t="lp"]');if(on&&SPORT==='nfl')renderLiveProps();},60000);return;}
+if(SPORT!=='nba'){el.innerHTML='<div class="trk"><div class="trk-sec-title">Live Props</div><div class="no-data">Live Props works for NBA and NFL.</div></div>';return;}
 var games=(window._plpNBAGamesForDigest&&window._plpNBAGamesForDigest.length)?window._plpNBAGamesForDigest:((typeof nbaBestBets!=='undefined'&&nbaBestBets)||[]);
 if(!el.innerHTML||el.innerHTML.indexOf('plp-lp-wrap')<0)el.innerHTML='<div class="ld"><div class="spin"></div> Loading live props...</div>';
 if(!games.length){el.innerHTML='<div class="trk"><div class="trk-sec-title">Live Props</div><div class="no-data">No NBA games loaded. Open the NBA Games tab for today first.</div></div>';return;}
@@ -5578,14 +5585,14 @@ ftdPanel.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap"><div style=
 ppBtn.addEventListener('click',function(){
 if(ppPanel.style.display==='block'){ppPanel.style.display='none';return;}
 ppPanel.style.display='block';
-ppPanel.innerHTML='<div class="ld"><div class="spin"></div> Loading Props...</div>';
-Promise.all([
+ppPanel.innerHTML='<div class="ld"><div class="spin"></div> Loading Props (game logs)...</div>';
+Promise.all([plpNFLGameLogs(hid),plpNFLGameLogs(aid)]).catch(function(){}).then(function(){return Promise.all([
 fetchNFLRoster(hid),fetchNFLRoster(aid),
 nflGetTeamStats(hid).catch(function(){return{papg:22,yapg:340};}),
 nflGetTeamStats(aid).catch(function(){return{papg:22,yapg:340};}),
 fetchNFLInjuries(hid).catch(function(){return[];}),
 fetchNFLInjuries(aid).catch(function(){return[];})
-]).then(function(r){
+]);}).then(function(r){
 var hr=r[0];var ar=r[1];var hStats=r[2];var aStats=r[3];
 var hInj=r[4]||[];var aInj=r[5]||[];
 
@@ -5640,6 +5647,8 @@ ppPanel.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap"><div style="
 /* ===== PLAYER PROPS PREDICTION MODEL ===== */
 
 function calcPlayerProps(player,teamStats,oppStats){
+/* v432: usage-based engine from game logs (falls back to the old model if no logs) */
+try{var _v=plpNFLPropsV432(player,teamStats||{},oppStats||{});if(_v)return _v;}catch(e){console.log('v432 props fallback',player&&player.name,e.message);}
 var gp=player.gamesPlayed||1;
 var props={pos:player.pos,name:player.name,team:'',opp:'',starter:player.starter||false};
 
@@ -5897,6 +5906,61 @@ return props;
 }
 
 
+
+/* ===== v432 NFL PROPS ENGINE: projected usage x production per use ===== */
+function plpNFLPropsV432(player,teamStats,oppStats){
+var pos=player.pos;if(pos==='FB')pos='RB';
+if(['QB','RB','WR','TE'].indexOf(pos)<0)return null;
+var all=(window._plpNFLPidLogs||{})[player.id];if(!all||!all.length)return null;
+/* drop games where he barely played (e.g. a 0/2 relief appearance) */
+var used=function(g){if(pos==='QB')return (g.att||0)>=8;if(pos==='RB')return (g.rushAtt||0)+(g.tgts||0)>=3;return (g.tgts||0)+(g.rec||0)>=1;};
+var lg=all.filter(used);if(lg.length<2)return null;
+var n=lg.length,L4=lg.slice(-4),L2=lg.slice(-2);
+var sum=function(a,k){var t=0;a.forEach(function(x){t+=x[k]||0;});return t;};
+var avg=function(a,k){return a.length?sum(a,k)/a.length:0;};
+var useP=function(k){return avg(lg,k)*0.4+avg(L4,k)*0.4+avg(L2,k)*0.2;};
+/* per-use rates: season-heavy, small samples pulled toward position norms */
+var NORM={QB:{ypa:6.8,cmp:0.64,tda:0.045,inta:0.025,ypc:4.5},RB:{ypc:4.3,ctch:0.77,ypr:7.5},WR:{ctch:0.63,ypr:12.5,ypc:6},TE:{ctch:0.70,ypr:10.5,ypc:4}}[pos];
+var w=n/(n+3);
+var rate=function(numK,denK,norm){var dS=sum(lg,denK),d4=sum(L4,denK);var rS=dS>0?sum(lg,numK)/dS:norm,r4=d4>0?sum(L4,numK)/d4:rS;var r=rS*0.7+r4*0.3;if(n<6)r=r*w+norm*(1-w);return r;};
+/* light matchup: opponent pass/rush defense + game script, max +/-8% */
+var cl=function(x){return Math.max(0.92,Math.min(1.08,x));};
+var oP=oppStats.passYapg||230,oR=oppStats.rushYapg||110;
+var gpT=(teamStats.w||0)+(teamStats.l||0)||1,pd=(teamStats.pdiff||0)/gpT;
+var sP=pd>7?0.97:(pd<-7?1.03:1),sR=pd>7?1.04:(pd<-7?0.96:1);
+var passM=cl((1+(oP/230-1)*0.5)*sP),rushM=cl((1+(oR/110-1)*0.5)*sR);
+var sd=function(k){var a=lg.slice(-8);if(a.length<2)return 0;var m=avg(a,k),v=0;a.forEach(function(x){v+=Math.pow((x[k]||0)-m,2);});return Math.sqrt(v/(a.length-1));};
+var L=[];var line=function(prop,k,proj,sdk){L.push({prop:prop,avg:avg(lg,k),projected:Math.max(0,proj),season:sum(lg,k),gp:n,sd:sdk!==undefined?sdk:sd(k)});};
+if(pos==='QB'){
+var att=useP('att')*(0.5+0.5*passM);
+line('Pass Yds','passYds',att*rate('passYds','att',NORM.ypa)*passM);
+line('Pass TDs','passTD',att*rate('passTD','att',NORM.tda)*passM);
+line('Completions','comp',att*rate('comp','att',NORM.cmp));
+line('INTs','ints',att*rate('ints','att',NORM.inta)/passM);
+line('Rush Yds','rushYds',useP('rushAtt')*rate('rushYds','rushAtt',NORM.ypc)*rushM);
+line('Attempts','att',att);
+}else{
+var car=useP('rushAtt')*rushM,tg=useP('tgts');
+if(tg===0&&useP('rec')>0)tg=useP('rec')/NORM.ctch;/* older logs without targets */
+var tgP=tg*passM;
+var tgtsKey=sum(lg,'tgts')>0?'tgts':'rec';
+var rec=tgP*(tgtsKey==='tgts'?rate('rec','tgts',NORM.ctch):1);
+var recY=rec*rate('recYds','rec',NORM.ypr);
+var rushY=car*rate('rushYds','rushAtt',NORM.ypc||4);
+if(pos==='RB'){
+line('Rush Yds','rushYds',rushY);line('Rush Att','rushAtt',car);line('Receptions','rec',rec);line('Rec Yds','recYds',recY);
+L.push({prop:'Total Yds',avg:avg(lg,'rushYds')+avg(lg,'recYds'),projected:rushY+recY,season:sum(lg,'rushYds')+sum(lg,'recYds'),gp:n,sd:Math.sqrt(Math.pow(sd('rushYds'),2)+Math.pow(sd('recYds'),2))});
+}else{
+line('Rec Yds','recYds',recY);line('Receptions','rec',rec);
+L.push({prop:'Targets',avg:avg(lg,'tgts'),projected:tgP,season:sum(lg,'tgts'),gp:n,sd:sd('tgts')});
+if(pos==='WR')L.push({prop:'Total Yds',avg:avg(lg,'recYds')+avg(lg,'rushYds'),projected:recY+rushY,season:sum(lg,'recYds')+sum(lg,'rushYds'),gp:n,sd:sd('recYds')});
+}
+}
+var m=(passM+rushM)/2;
+return {pos:player.pos,name:player.name,team:'',opp:'',starter:player.starter||false,lines:L,gamesPlayed:n,v432:true,
+matchup:m>=1.05?'SMASH':(m>=1.02?'GOOD':(m>=0.98?'NEUTRAL':(m>=0.95?'TOUGH':'AVOID'))),
+factors:{passMult:passM,rushMult:rushM,scriptPass:sP,scriptRush:sR,games:n,dropped:all.length-n}};
+}
 function renderPlayerPropsPanel(roster,teamAbbr,teamStats,oppStats){
 var posKeys=['qb','rb','wr','te','k'];
 var h='<div style="font-size:11px;font-weight:800;color:#bb86fc;margin-bottom:4px">'+teamAbbr+' Player Props</div>';
@@ -5913,7 +5977,7 @@ if(p.pos==='WR'||p.pos==='TE')return tgts/gp;
 if(p.pos==='K'||p.pos==='PK')return 1;
 return (carries+tgts)/gp;
 }
-var MINUSE={qb:10,rb:5,wr:2,te:1.5,k:0};
+var MINUSE={qb:0,rb:5,wr:2,te:1.5,k:0};/* v431: QB has no attempts cutoff - the most-used healthy QB always shows (cap 1) */
 var CAP={qb:1,rb:3,wr:4,te:2,k:1};
 
 /* ===== PASS 1: compute projections for all eligible players ===== */
@@ -5924,6 +5988,7 @@ var players=(roster[pk]||[]).filter(function(p){
 if(!p.statCats||Object.keys(p.statCats).length===0)return false;
 if(_isOut(p)||plpNFLPropOut(p))return false;
 if(_usage(p)<minU)return false;
+if(pk==='qb'&&_usage(p)<=0)return false;
 return true;
 });
 players.sort(function(a,b){return _usage(b)-_usage(a);});
@@ -5980,7 +6045,8 @@ h+='<tr style="border-bottom:1px solid rgba(187,134,252,.03);background:'+bg+'">
 if(li===0)h+='<td style="padding:2px;font-weight:600" rowspan="'+pp.lines.length+'">'+p.name+star+'</td>';
 h+='<td style="text-align:center;color:#bb86fc">'+line.prop+'</td>';
 h+='<td style="text-align:center">'+line.avg.toFixed(1)+'</td>';
-h+='<td style="text-align:center;font-weight:700;color:'+pClr+'">'+line.projected.toFixed(1)+'</td>';
+var _d=line.projected-line.avg,_thr=Math.max(line.avg*0.06,0.3),_ar=Math.abs(_d)<_thr?'\u2022':(_d>0?'\u25B2':'\u25BC');pClr=Math.abs(_d)<_thr?'#e0e0e0':(_d>0?'#66bb6a':'#ef5350');
+h+='<td style="text-align:center;font-weight:700;color:'+pClr+'">'+line.projected.toFixed(1)+' '+_ar+(line.sd?'<div style="font-size:7px;color:#888;font-weight:400">'+Math.max(0,line.projected-line.sd).toFixed(0)+'\u2013'+(line.projected+line.sd).toFixed(0)+'</div>':'')+'</td>';
 h+='<td style="text-align:center;color:#888">'+line.season+'</td>';
 if(li===0)h+='<td style="text-align:center;font-weight:700;font-size:7px;color:'+mClr+'" rowspan="'+pp.lines.length+'">'+pp.matchup+'</td>';
 h+='</tr>';
@@ -6169,7 +6235,8 @@ await Promise.all(allTeamIds.map(async function(tid){
 var results=await Promise.all([
 nflGetTeamStats(tid).catch(function(){return{ppg:22,papg:22,rzPct:55};}),
 fetchNFLRoster(tid).catch(function(){return{qb:[],rb:[],wr:[],te:[],k:[],p:[],gamesPlayed:0};}),
-fetchNFLInjuries(tid).catch(function(){return[];})
+fetchNFLInjuries(tid).catch(function(){return[];}),
+plpNFLGameLogs(tid).catch(function(){return{};})/* v432 */
 ]);
 teamStatsMap[tid]=results[0];
 teamRosterMap[tid]=results[1];
@@ -6231,10 +6298,14 @@ enrichTeam(awayRoster,m.away.abbr,m.home.abbr,aTotals,awayInj);
 /* Process each team */
 function processTeam(roster,teamAbbr,oppAbbr,teamStats,oppStats,oppPapg,teamRzPct,isHome){
 var posKeys=['qb','rb','wr','te'];
+/* v431: only the team's most-used healthy QB (same rule as the game-card Props panel) */
+var _qbAtt=function(p){var c=p.statCats&&p.statCats.passing&&p.statCats.passing.totals&&p.statCats.passing.totals[0];return c&&p.gamesPlayed?(c.den||0)/p.gamesPlayed:0;};
+var _topQB=(roster.qb||[]).filter(function(p){return p.statCats&&Object.keys(p.statCats).length&&!plpNFLPropOut(p)&&_qbAtt(p)>0;}).sort(function(x,y){return _qbAtt(y)-_qbAtt(x);})[0]||null;
 posKeys.forEach(function(pk){
 (roster[pk]||[]).forEach(function(p){
 if(!p.statCats||Object.keys(p.statCats).length===0)return;
 if(plpNFLPropOut(p))return;
+if(pk==='qb'&&p!==_topQB)return;
 
 /* Anytime TD */
 var td=calcAnytimeTDProb(p,teamRzPct,oppPapg,{passYapg:oppStats.passYapg,rushYapg:oppStats.rushYapg});
@@ -6320,7 +6391,7 @@ if(line){
 var diff=line.avg>0?((line.projected/line.avg-1)*100):0;
 var diffStr=diff>=0?'+'+diff.toFixed(0)+'%':diff.toFixed(0)+'%';
 var diffClr=diff>5?'#66bb6a':diff>0?'#4fc3f7':diff>-5?'#ffd54f':'#ef5350';
-h+='<td style="text-align:center"><span style="font-weight:700">'+line.projected.toFixed(1)+'</span><br><span style="font-size:6px;color:'+diffClr+'">'+diffStr+'</span></td>';
+h+='<td style="text-align:center"><span style="font-weight:700">'+line.projected.toFixed(1)+'</span>'+(line.sd?'<br><span style="font-size:6px;color:#888">'+Math.max(0,line.projected-line.sd).toFixed(0)+'\u2013'+(line.projected+line.sd).toFixed(0)+'</span>':'')+'<br><span style="font-size:6px;color:'+diffClr+'">'+diffStr+'</span></td>';
 }else{
 h+='<td style="text-align:center;color:#555">—</td>';
 }
@@ -9285,6 +9356,221 @@ gtEl.appendChild(badgeRow);
 });
 };
 })();
+
+
+/* ===== v428: NFL Live Props, NFL Same-Game Parlays, NFL Live Stats ===== */
+/* per-game NFL player logs from ESPN box scores (cached in memory per team) */
+var NFLGameLogCache={};
+/* v432: NFL game logs saved in localStorage (plp_nfl_glogs); only new games are downloaded */
+var NFLGLStore=(function(){try{return JSON.parse(localStorage.getItem('plp_nfl_glogs')||'{}');}catch(e){return {};}})();
+window._plpNFLPidLogs=window._plpNFLPidLogs||{};
+function _plpSaveNFLGL(){try{localStorage.setItem('plp_nfl_glogs',JSON.stringify(NFLGLStore));}catch(e){console.log('NFL game log save failed (storage full?)',e.message);}}
+async function plpNFLGameLogs(teamId){
+if(NFLGameLogCache[teamId])return NFLGameLogCache[teamId];
+var T=NFLGLStore['t'+teamId]||(NFLGLStore['t'+teamId]={games:{},players:{}});
+try{
+var sd=await fetch('https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/teams/'+teamId+'/schedule').then(function(r){return r.json();});
+var ids=[];(sd.events||[]).forEach(function(ev){var c=ev.competitions&&ev.competitions[0];if(c&&c.status&&c.status.type&&c.status.type.name==='STATUS_FINAL'&&!T.games[ev.id])ids.push({id:ev.id,date:ev.date});});
+console.log('NFL LOGS: team '+teamId+' - '+ids.length+' new games to fetch');
+var box=await Promise.all(ids.map(function(g){return fetch('https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/summary?event='+g.id).then(function(r){return r.json();}).catch(function(){return null;});}));
+box.forEach(function(b,bi){
+if(!b||!b.boxscore)return;
+var gk=ids[bi].id;T.games[gk]=1;
+(b.boxscore.players||[]).forEach(function(tb){
+if(String(tb.team&&tb.team.id)!==String(teamId))return;
+(tb.statistics||[]).forEach(function(cat){
+var lb=(cat.labels||[]).map(function(x){return String(x).toUpperCase();});var cn=cat.name||'';
+(cat.athletes||[]).forEach(function(a){
+var pid=a.athlete&&a.athlete.id;if(!pid)return;
+if(!T.players[pid])T.players[pid]={name:a.athlete.displayName,pos:(a.athlete.position&&a.athlete.position.abbreviation)||'',games:{}};
+var P=T.players[pid];if(!P.pos&&a.athlete.position)P.pos=a.athlete.position.abbreviation;
+if(!P.games[gk])P.games[gk]={date:ids[bi].date,passYds:0,passTD:0,comp:0,att:0,ints:0,rushYds:0,rushAtt:0,rushTD:0,rec:0,recYds:0,recTD:0,tgts:0};
+var G=P.games[gk],v=a.stats||[],ix=function(l){return lb.indexOf(l);};
+var n=function(i){return i>-1?(parseFloat(String(v[i]).split('/')[0])||0):0;};
+var n2=function(i){if(i<0)return 0;var p=String(v[i]).split('/');return p.length>1?(parseFloat(p[1])||0):0;};
+if(cn==='passing'){G.passYds=n(ix('YDS'));G.passTD=n(ix('TD'));G.comp=n(ix('C/ATT'));G.att=n2(ix('C/ATT'));G.ints=n(ix('INT'));}
+if(cn==='rushing'){G.rushYds=n(ix('YDS'));G.rushAtt=n(ix('CAR'));G.rushTD=n(ix('TD'));}
+if(cn==='receiving'){G.rec=n(ix('REC'));G.recYds=n(ix('YDS'));G.recTD=n(ix('TD'));G.tgts=n(ix('TGTS'));}
+});});});});
+if(ids.length)_plpSaveNFLGL();
+}catch(e){console.log('NFL game logs failed',teamId,e.message);}
+var out={};
+Object.keys(T.players).forEach(function(pid){var P=T.players[pid];
+var lg=Object.keys(P.games).map(function(k){return P.games[k];}).sort(function(a,b){return new Date(a.date)-new Date(b.date);});
+var _pos=P.pos;
+if(!_pos||['QB','RB','FB','WR','TE'].indexOf(_pos)<0){/* v433: ESPN box scores often omit position - infer it from usage */
+var _sa=0,_sr=0,_st=0;lg.forEach(function(g){_sa+=g.att||0;_sr+=g.rushAtt||0;_st+=(g.tgts||0)+(g.rec||0);});
+_pos=_sa>=10?'QB':(_sr>_st?'RB':(_st>0?'WR':(_sr>0?'RB':'')));}
+out[pid]={name:P.name,pos:_pos,logs:lg};window._plpNFLPidLogs[pid]=lg;});
+NFLGameLogCache[teamId]=out;return out;
+}
+var NFL_PSTATS={passYds:{lbl:'Pass Yds',pos:['QB'],lines:[150,175,200,225,250,275,300]},rushYds:{lbl:'Rush Yds',pos:['QB','RB'],lines:[20,30,40,50,60,70,80,100]},recYds:{lbl:'Rec Yds',pos:['WR','TE','RB'],lines:[20,30,40,50,60,70,80,100]},rec:{lbl:'Receptions',pos:['WR','TE','RB'],lines:[2,3,4,5,6,7,8]}};
+function plpNFLProj(lg,k){if(!lg||lg.length<2)return null;var av=function(a){var t=0;a.forEach(function(x){t+=x[k]||0;});return a.length?t/a.length:0;};return av(lg)*0.5+av(lg.slice(-4))*0.5;}
+async function plpNFLRosterPos(tid){/* v433: id/name -> roster position */var m={};try{var r=await fetchNFLRoster(tid);['qb','rb','wr','te'].forEach(function(k){(r[k]||[]).forEach(function(p){var ps=(p.pos||k).toUpperCase();if(ps==='FB')ps='RB';if(p.id)m['id'+p.id]=ps;if(p.name)m[String(p.name).toLowerCase()]=ps;});});}catch(e){}return m;}
+async function plpNFLRosterOK(tid){var ok={};try{var r=await fetchNFLRoster(tid);['qb','rb','wr','te'].forEach(function(k){(r[k]||[]).forEach(function(p){if(!plpNFLPropOut(p))ok[String(p.name).toLowerCase()]=1;});});}catch(e){}return ok;}
+
+/* ---- NFL Same-Game Parlays ---- */
+async function generateNFLSGPs(){
+var el=document.getElementById('parlay-builder-results');if(!el)return;
+el.innerHTML='<div class="ld"><div class="spin"></div> Building NFL same-game parlays...</div>';
+try{
+var games=(window._plpNFLCache||[]).filter(function(g){return g&&g.pred&&g.pg&&g.pg.status!=='final';});
+if(!games.length){el.innerHTML='<div class="no-data">No upcoming NFL games loaded. Open the NFL Games tab for this week first.</div>';return;}
+var fmtA=function(p){p=Math.max(0.01,Math.min(0.99,p));return p>=0.5?String(Math.round(-p/(1-p)*100)):'+'+Math.round((1-p)/p*100);};
+var out=[];
+for(var gi=0;gi<games.length;gi++){
+var g=games[gi];el.innerHTML='<div class="ld"><div class="spin"></div> Building NFL same-game parlays... game '+(gi+1)+' of '+games.length+'</div>';
+var home=g.pred.hp>=g.pred.ap,tid=home?g.hId:g.aId,ab=home?g.hI.a:g.aI.a,mlP=Math.max(g.pred.hp,g.pred.ap);
+var logs=await plpNFLGameLogs(tid),ok=await plpNFLRosterOK(tid),useOk=Object.keys(ok).length>5,_pm=await plpNFLRosterPos(tid);
+var cands=[];
+Object.keys(logs).forEach(function(pid){var p=logs[pid];if(useOk&&!ok[String(p.name).toLowerCase()])return;var lg=p.logs||[];if(lg.length<3)return;
+var _rp=_pm['id'+pid]||_pm[String(p.name).toLowerCase()];if(_rp)p={name:p.name,pos:_rp,logs:p.logs};
+var L5=lg.slice(-5),best=null;
+Object.keys(NFL_PSTATS).forEach(function(k){var cfg=NFL_PSTATS[k];if(cfg.pos.indexOf(p.pos)<0)return;
+var avg5=L5.reduce(function(t,x){return t+(x[k]||0);},0)/L5.length;if(avg5<(k==='rec'?2:20))return;
+var pick=null;cfg.lines.forEach(function(line){var h5=L5.filter(function(x){return (x[k]||0)>=line;}).length,hs=lg.filter(function(x){return (x[k]||0)>=line;}).length;
+var pr=0.6*((h5+1)/(L5.length+2))+0.4*((hs+1)/(lg.length+2));if(pr>=0.62&&(!pick||line>pick.line))pick={line:line,p:pr,h5:h5,n5:L5.length};/* v433: 68% -> 62% */});
+if(pick&&(!best||pick.p>best.p))best={pid:pid,name:p.name,pos:p.pos,k:k,line:pick.line,p:pick.p,h5:pick.h5,n5:pick.n5,avg:avg5};});
+if(best)cands.push(best);});
+cands.sort(function(a,b){return b.p-a.p;});
+var ml={type:'ML',pick:ab+' ML',p:mlP,note:'model win prob'};
+var props=cands.slice(0,3).map(function(b){return {type:'Prop',pick:b.name+' ('+b.pos+') '+b.line+'+ '+NFL_PSTATS[b.k].lbl,p:b.p,note:'hit '+b.h5+' of last '+b.n5+' (avg '+b.avg.toFixed(1)+')',pid:b.pid,stat:b.k,line:b.line};});
+var sets=[];if(props.length>=2)sets.push([ml].concat(props.slice(0,2)));if(props.length>=3)sets.push([ml].concat(props.slice(0,3)));
+sets.forEach(function(legs){var pr=legs.reduce(function(m,l){return m*l.p;},1);out.push({g:g,ab:ab,legs:legs,p:pr,odds:fmtA(pr)});});
+}
+out.sort(function(a,b){return b.p-a.p;});window._plpNFLSGP=out;
+if(!out.length){el.innerHTML='<div class="no-data">No NFL same-game parlays found. Games checked: '+games.length+'. Each parlay needs at least 2 healthy players with 3+ games whose prop has hit in about 62% of games. Run the parlay test in the console to see which step is empty.</div>';return;}
+var h='<div style="font-size:9px;color:#888;text-align:center;margin:4px 0 8px">ML = model pick. Each prop is the highest line that player has cleared in about 68%+ of games, with the last 5 weighted more. Out, Doubtful, IR and day-to-day players are skipped. Odds are fair odds with no sportsbook cut.</div>';
+out.forEach(function(sp,idx){var cc=sp.p>=0.35?'#66bb6a':sp.p>=0.22?'#ffd54f':'#ffa726';
+h+='<div class="gc" style="padding:10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:12px;font-weight:800;color:#89CFF0">'+sp.g.aI.a+' @ '+sp.g.hI.a+'</span><span style="font-size:9px;color:#888">'+sp.legs.length+'-leg SGP</span></div>';
+sp.legs.forEach(function(l){var lc=l.p>=0.75?'#66bb6a':l.p>=0.6?'#ffd54f':'#ffa726';
+h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-top:1px solid rgba(137,207,240,.06)"><div><div style="font-size:11px;font-weight:700;color:#e0e0e0">'+(l.type==='ML'?'\uD83C\uDFC6 ':'\uD83C\uDFC8 ')+l.pick+'</div><div style="font-size:8px;color:#888">'+l.note+'</div></div><div style="text-align:right"><div style="font-size:12px;font-weight:800;color:'+lc+'">'+(l.p*100).toFixed(0)+'%</div><div style="font-size:8px;color:#888">'+fmtA(l.p)+'</div></div></div>';});
+h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid rgba(137,207,240,.15)"><div><span style="font-size:9px;color:#888">Chance all hit: </span><span style="font-size:13px;font-weight:900;color:'+cc+'">'+(sp.p*100).toFixed(1)+'%</span><span style="font-size:11px;color:#e0e0e0;font-weight:700;margin-left:6px">'+sp.odds+'</span></div><button class="xb plp-nsgp-save" data-i="'+idx+'">Save</button></div></div>';});
+el.innerHTML=h;
+el.querySelectorAll('.plp-nsgp-save').forEach(function(b){b.addEventListener('click',function(){var sp=window._plpNFLSGP[parseInt(this.getAttribute('data-i'))];if(!sp)return;
+PM.addParlay(sp.legs.map(function(l){return {type:l.type,pick:l.pick,odds:fmtA(l.p),gpk:sp.g.gpk,team:sp.ab,pid:l.pid||'',stat:l.stat||'',line:l.line||0,sport:'nfl'};}),0,sp.odds,0,'NFL SGP');this.textContent='Saved \u2713';this.disabled=true;});});
+}catch(e){el.innerHTML='<div class="no-data">Could not build NFL parlays: '+e.message+'</div>';}
+}
+
+/* ---- NFL Live Props ---- */
+async function renderNFLLiveProps(el){
+var games=(window._plpNFLCache||[]).slice();
+if(!games.length){el.innerHTML='<div class="trk"><div class="trk-sec-title">Live Props</div><div class="no-data">No NFL games loaded. Open the NFL Games tab first.</div></div>';return false;}
+var legs=[];(PM.d.parlays||[]).forEach(function(p){if(p.result)return;(p.legs||[]).forEach(function(l){if(l.pid&&l.stat&&l.gpk&&l.gpk.indexOf('nfl_')===0)legs.push(l);});});
+var anyLive=false,rank=function(g){return g.pg.status==='live'?0:(g.pg.status==='final'?2:1);};
+games.sort(function(a,b){return rank(a)-rank(b);});
+var h='<div class="trk plp-lp-wrap"><div style="display:flex;justify-content:space-between;align-items:center"><div class="trk-sec-title" style="font-size:16px">NFL Live Props</div><span style="font-size:9px;color:#888">Updated '+new Date().toLocaleTimeString()+'</span></div>';
+h+='<div style="font-size:9px;color:#888;margin-bottom:8px">Live stat vs projection (season average blended with the last 4 games). "Pace" is the projected finish based on time left. Saved parlay legs track your line.</div>';
+for(var gi=0;gi<games.length;gi++){
+var g=games[gi],st=g.pg.status;
+if(st!=='live'&&st!=='final'){h+='<div class="gc" style="padding:8px;margin-bottom:6px;opacity:.6"><span style="font-weight:800;color:#89CFF0">'+g.aI.a+' @ '+g.hI.a+'</span> <span style="font-size:9px;color:#888">'+(g.pg.statusDetail||'')+'</span></div>';continue;}
+if(st==='live')anyLive=true;
+var d=null;try{d=await fetch('https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/summary?event='+g.pg.id).then(function(r){return r.json();});}catch(e){}
+var per=1,clk='';try{var ss=d.header.competitions[0].status;per=ss.period||1;clk=ss.type.shortDetail||'';}catch(e){clk=g.pg.statusDetail||'';}
+var elapsed=0;try{var cs=String(d.header.competitions[0].status.displayClock||'15:00').split(':');elapsed=((Math.min(per,4)-1)*15+(15-(parseInt(cs[0])||0)-((parseInt(cs[1])||0)/60)))/60;}catch(e){}
+elapsed=Math.max(0.05,Math.min(1,elapsed));
+h+='<div class="gc" style="padding:10px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:13px;font-weight:900;color:#89CFF0">'+g.aI.a+' '+(g.pg.aScore||0)+' @ '+g.hI.a+' '+(g.pg.hScore||0)+'</span><span style="font-size:9px;font-weight:800;color:'+(st==='live'?'#ef5350':'#ffd54f')+'">'+(st==='live'?'\uD83D\uDD34 ':'')+clk+'</span></div>';
+var bp=(d&&d.boxscore&&d.boxscore.players)||[];
+for(var ti=0;ti<bp.length;ti++){
+var tb=bp[ti],tid=tb.team.id,logs=await plpNFLGameLogs(tid),live={},_pm2=await plpNFLRosterPos(tid);
+(tb.statistics||[]).forEach(function(cat){var lb=(cat.labels||[]).map(function(x){return String(x).toUpperCase();}),cn=cat.name||'';
+(cat.athletes||[]).forEach(function(a){var pid=a.athlete.id,v=a.stats||[],ix=function(l){return lb.indexOf(l);},n=function(i){return i>-1?(parseFloat(String(v[i]).split('/')[0])||0):0;};
+if(!live[pid])live[pid]={name:a.athlete.displayName,pos:(a.athlete.position&&a.athlete.position.abbreviation)||'',passYds:0,rushYds:0,recYds:0,rec:0,td:0};
+var L=live[pid];if(cn==='passing'){L.passYds=n(ix('YDS'));L.td+=0;}if(cn==='rushing'){L.rushYds=n(ix('YDS'));L.td+=n(ix('TD'));}if(cn==='receiving'){L.rec=n(ix('REC'));L.recYds=n(ix('YDS'));L.td+=n(ix('TD'));}});});
+var rows=[];
+Object.keys(live).forEach(function(pid){var L=live[pid],lg=logs[pid]&&logs[pid].logs,my=legs.filter(function(l){return String(l.pid)===String(pid);});
+/* v433: position from roster, then game logs, then today's stats */
+L.pos=_pm2['id'+pid]||_pm2[String(L.name).toLowerCase()]||(logs[pid]&&logs[pid].pos)||L.pos||(L.passYds>0?'QB':(L.rushYds>L.recYds?'RB':'WR'));
+var ks=Object.keys(NFL_PSTATS).filter(function(k){return NFL_PSTATS[k].pos.indexOf(L.pos)>-1;});if(!ks.length)return;
+var items=[];ks.forEach(function(k){var leg=my.find(function(l){return l.stat===k;}),pj=plpNFLProj(lg,k),tgt=leg?leg.line:pj;if(!tgt||tgt<(k==='rec'?1:10))return;items.push({k:k,lv:L[k]||0,tgt:tgt,leg:leg});});
+if(!items.length)return;rows.push({L:L,items:items,legs:my.length,proj:items.reduce(function(t,i){return t+i.tgt;},0)});});
+if(!rows.length)continue;
+rows.sort(function(a,b){return (b.legs-a.legs)||(b.proj-a.proj);});
+h+='<div style="font-size:10px;font-weight:800;color:#ffd54f;margin:6px 0 2px">'+tb.team.abbreviation+'</div>';
+rows.slice(0,8).forEach(function(r){
+h+='<div style="padding:5px 0;border-top:1px solid rgba(137,207,240,.06)"><div style="font-size:10px;font-weight:700;color:#e0e0e0">'+r.L.name+' <span style="color:#888;font-size:8px">'+r.L.pos+(r.L.td?' \u00B7 '+r.L.td+' TD':'')+'</span>'+(r.legs?' <span style="color:#bb86fc;font-size:8px">\u2B50 PARLAY</span>':'')+'</div>';
+h+='<div style="display:grid;grid-template-columns:repeat('+Math.max(2,r.items.length)+',1fr);gap:4px;margin-top:3px">';
+r.items.forEach(function(it){var hit=it.lv>=it.tgt,miss=st==='final'&&!hit,pace=st==='live'?it.lv/elapsed:it.lv,onp=pace>=it.tgt;
+var clr=hit?'#66bb6a':(miss?'#ef5350':(onp?'#81d4fa':'#ffa726')),pct=Math.min(100,it.lv/it.tgt*100);
+h+='<div style="background:rgba(137,207,240,.04);border-radius:4px;padding:3px 4px;'+(it.leg?'border:1px solid #bb86fc':'')+'"><div style="display:flex;justify-content:space-between;font-size:8px;color:#888"><span>'+NFL_PSTATS[it.k].lbl+(it.leg?' '+it.leg.line+'+':'')+'</span><span>'+it.tgt.toFixed(it.k==='rec'?1:0)+'</span></div>';
+h+='<div style="font-size:13px;font-weight:900;color:'+clr+';font-variant-numeric:tabular-nums">'+it.lv+(hit?' \u2713':(miss?' \u2717':''))+'</div><div style="height:3px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden"><div style="height:3px;width:'+pct.toFixed(0)+'%;background:'+clr+'"></div></div>'+(st==='live'&&!hit?'<div style="font-size:7px;color:#888">pace '+pace.toFixed(0)+'</div>':'')+'</div>';});
+h+='</div></div>';});
+}
+if(!bp.length)h+='<div style="font-size:9px;color:#888">No box score yet.</div>';
+h+='</div>';
+}
+h+='<div style="text-align:center;margin:8px 0"><button class="xb" id="lp-refresh">Refresh</button>'+(anyLive?' <span style="font-size:8px;color:#666">auto-updates every 60s while this tab is open</span>':'')+'</div></div>';
+el.innerHTML=h;var rb=document.getElementById('lp-refresh');if(rb)rb.addEventListener('click',renderLiveProps);
+return anyLive;
+}
+
+/* ---- NFL Live Stats panel on game cards ---- */
+window.plpLoadNFLLiveStats=function(evId,pn){
+/* v430: shows EVERY team stat and player section ESPN sends (no guessed field names) */
+pn.innerHTML='<div class="ld"><div class="spin"></div> Loading live stats...</div>';
+fetch('https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/summary?event='+evId).then(function(r){return r.json();}).then(function(d){
+var bs=d.boxscore||{},tms=(bs.teams||[]).slice(),pls=(bs.players||[]).slice();
+var hs=function(t){return t.homeAway==='home'?1:0;};tms.sort(function(a,b){return hs(a)-hs(b);});pls.sort(function(a,b){return hs(a)-hs(b);});
+if(tms.length<2){pn.innerHTML='<div style="font-size:10px;color:#888;text-align:center">No live stats yet. They appear once the game kicks off.</div>';return;}
+var st='';try{st=d.header.competitions[0].status.type.shortDetail||'';}catch(e){}
+var A=tms[0],H=tms[1];
+var c='text-align:center;padding:4px 2px;font-variant-numeric:tabular-nums;';
+var num=function(v){var n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?null:n;};
+/* stats where LOWER is better, and stats that are "x-y" or time (no green highlight) */
+var lowBetter=/turnover|interception|fumble|penalt|sack/i,noHi=/eff|possession|attempts|penalt|sacks|-/i;
+var order=['totalYards','yardsPerPlay','totalOffensivePlays','netPassingYards','yardsPerPass','completionAttempts','rushingYards','rushingAttempts','yardsPerRushAttempt','firstDowns','firstDownsPassing','firstDownsRushing','firstDownsPenalty','thirdDownEff','fourthDownEff','redZoneAttempts','totalDrives','turnovers','interceptions','fumblesLost','sacksYardsLost','totalPenaltiesYards','defensiveTouchdowns','possessionTime'];
+var aMap={},names=[];(A.statistics||[]).forEach(function(x){aMap[x.name]=x;names.push(x.name);});
+var hMap={};(H.statistics||[]).forEach(function(x){hMap[x.name]=x;if(names.indexOf(x.name)<0)names.push(x.name);});
+names.sort(function(x,y){var a=order.indexOf(x),b=order.indexOf(y);return (a<0?99:a)-(b<0?99:b);});
+var h='<div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:11px;font-weight:800;color:#66bb6a">Live Stats</span><span style="font-size:9px;color:#ef5350;font-weight:700">'+st+'</span></div>';
+h+='<table style="width:100%;table-layout:fixed;font-size:11px;border-collapse:collapse;color:#e0e0e0;margin-bottom:10px"><colgroup><col style="width:34%"><col style="width:32%"><col style="width:34%"></colgroup>';
+h+='<tr style="background:rgba(137,207,240,.08);color:#89CFF0;font-weight:800"><td style="'+c+'">'+A.team.abbreviation+'</td><td style="'+c+'color:#888;font-size:9px">TEAM</td><td style="'+c+'">'+H.team.abbreviation+'</td></tr>';
+names.forEach(function(n,i){
+var a=aMap[n],b=hMap[n];var av=a?a.displayValue:'-',hv=b?b.displayValue:'-';
+var lbl=(a&&a.label)||(b&&b.label)||n;
+var an=num(av),hn=num(hv),aw=false,hw=false;
+if(an!==null&&hn!==null&&an!==hn&&!noHi.test(n)&&!/-/.test(av)){var lb=lowBetter.test(n);aw=lb?an<hn:an>hn;hw=!aw;}
+h+='<tr style="border-top:1px solid rgba(137,207,240,.06);'+(i%2?'background:rgba(137,207,240,.03)':'')+'"><td style="'+c+(aw?'color:#66bb6a;font-weight:800':'')+'">'+av+'</td><td style="'+c+'color:#9aa;font-size:9px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="'+lbl+'">'+lbl+'</td><td style="'+c+(hw?'color:#66bb6a;font-weight:800':'')+'">'+hv+'</td></tr>';
+});
+h+='</table>';
+/* player sections: every category ESPN sends, all of its columns */
+var TT={passing:'Passing',rushing:'Rushing',receiving:'Receiving',fumbles:'Fumbles',defensive:'Defense',interceptions:'Interceptions',kickReturns:'Kick Returns',puntReturns:'Punt Returns',kicking:'Kicking',punting:'Punting'};
+var LIM={passing:3,rushing:5,receiving:6,defensive:8,kicking:2,punting:2};
+var keyCol={passing:'YDS',rushing:'YDS',receiving:'YDS',defensive:'TOT',kicking:'PTS',punting:'YDS'};
+var cats=[];pls.forEach(function(t){(t.statistics||[]).forEach(function(x){if(cats.indexOf(x.name)<0)cats.push(x.name);});});
+var corder=['passing','rushing','receiving','defensive','interceptions','kicking','punting','fumbles','kickReturns','puntReturns'];
+cats.sort(function(x,y){var a=corder.indexOf(x),b=corder.indexOf(y);return (a<0?99:a)-(b<0?99:b);});
+cats.forEach(function(cn){
+var any=pls.some(function(t){var x=(t.statistics||[]).find(function(z){return z.name===cn;});return x&&(x.athletes||[]).length;});
+if(!any)return;
+h+='<div style="font-size:10px;font-weight:800;color:#89CFF0;margin:10px 0 2px">'+(TT[cn]||cn)+'</div>';
+pls.forEach(function(t){
+var cat=(t.statistics||[]).find(function(x){return x.name===cn;});if(!cat||!(cat.athletes||[]).length)return;
+var lb=(cat.labels||[]).map(function(x){return String(x).toUpperCase();});
+var nameW=lb.length>6?30:38,colW=((100-nameW)/Math.max(1,lb.length)).toFixed(2);
+h+='<div style="overflow-x:auto"><table style="width:100%;min-width:'+(lb.length>6?420:0)+'px;table-layout:fixed;font-size:9px;border-collapse:collapse;color:#e0e0e0;margin-bottom:4px"><colgroup><col style="width:'+nameW+'%">'+lb.map(function(){return '<col style="width:'+colW+'%">';}).join('')+'</colgroup>';
+h+='<tr style="color:#ffd54f;font-weight:700;background:rgba(137,207,240,.05)"><td style="padding:3px 2px">'+t.team.abbreviation+'</td>'+lb.map(function(k){return '<td style="text-align:center;padding:0 1px">'+k+'</td>';}).join('')+'</tr>';
+cat.athletes.slice(0,LIM[cn]||4).forEach(function(a,i){
+h+='<tr style="border-top:1px solid rgba(137,207,240,.04);'+(i%2?'':'background:rgba(137,207,240,.02)')+'"><td style="padding:3px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+a.athlete.displayName+'">'+a.athlete.displayName+'</td>'+lb.map(function(k,ki){var v=(a.stats||[])[ki];return '<td style="text-align:center;font-variant-numeric:tabular-nums;'+(k===keyCol[cn]?'font-weight:800;color:#ffd54f':'')+'">'+(v===undefined||v===''?'-':v)+'</td>';}).join('')+'</tr>';
+});
+h+='</table></div>';
+});
+});
+h+='<div style="text-align:center;margin-top:6px"><button class="xb nfl-ls-refresh">Refresh</button> <span style="font-size:8px;color:#666">Updated '+new Date().toLocaleTimeString()+'</span></div>';
+pn.innerHTML=h;var rf=pn.querySelector('.nfl-ls-refresh');if(rf)rf.addEventListener('click',function(){window.plpLoadNFLLiveStats(evId,pn);});
+}).catch(function(e){pn.innerHTML='<div style="font-size:10px;color:#ef5350;text-align:center">Could not load live stats: '+e.message+'</div>';});
+};
+function plpWireNFLLiveStats(){
+document.querySelectorAll('.gc[data-gpk^="nfl_"]').forEach(function(card){
+if(card.querySelector('.nfl-ls-btn'))return;
+var row=null;card.querySelectorAll('button.xb').forEach(function(b){if(b.textContent==='Notes')row=b.parentElement;});if(!row)return;
+var ev=(card.getAttribute('data-gpk')||'').replace('nfl_','');
+var b=document.createElement('button');b.className='xb nfl-ls-btn';b.textContent='Live Stats';b.style.marginLeft='4px';b.style.color='#66bb6a';row.appendChild(b);
+var pn=document.createElement('div');pn.className='nfl-ls-panel';pn.style.cssText='display:none;margin-top:6px;padding:8px;background:rgba(0,0,0,.3);border-radius:8px;border:1px solid rgba(102,187,106,.15)';card.appendChild(pn);
+b.addEventListener('click',function(){if(pn.style.display==='block'){pn.style.display='none';return;}pn.style.display='block';window.plpLoadNFLLiveStats(ev,pn);});
+});
+}
+(function(){var _o=window.loadNFLGames;if(typeof _o!=='function')return;window.loadNFLGames=async function(){var r=await _o.apply(this,arguments);try{plpWireNFLLiveStats();}catch(e){}return r;};})();
 
 </script>
 </body>
