@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v434</title>
+<title>PlutoLil Picks v437</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -276,7 +276,7 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 <body>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v434</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v437</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="ref-btn">Refresh</button>
@@ -322,7 +322,7 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 <div class="so-btns"><button class="so-btn" id="so-copy">Copy to Clipboard</button><button class="so-btn" id="so-close">Close</button></div>
 </div>
 <script>
-var PLP_VERSION='v434'; /* shown in the header + browser tab */
+var PLP_VERSION='v437'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -2557,6 +2557,7 @@ el.innerHTML=h;
 function renderParlays(){
 var el=document.getElementById('tp-py');
 var h='<div class="trk">';
+h+='<div id="plp-ptrk"></div>';/* v437 */
 
 /* ===== SECTION 1: Parlay History (existing) ===== */
 h+='<div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="var c=this.nextElementSibling;c.style.display=c.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'.min-arrow\').textContent=c.style.display===\'none\'?\'▶\':\'▼\'">';
@@ -2603,6 +2604,7 @@ h+='</div>';
 
 h+='</div>';
 el.innerHTML=h;
+try{plpRenderPT();plpGradeParlays().then(function(c){if(c)renderParlays();});}catch(e){}
 
 document.getElementById('pm-reset').addEventListener('click',function(){
 if(confirm('Reset all parlay history?')){PM.reset();renderParlays();}
@@ -2644,8 +2646,8 @@ var g=games[gi];
 el.innerHTML='<div class="ld"><div class="spin"></div> Building same-game parlays... game '+(gi+1)+' of '+games.length+'</div>';
 var pickHome=g.pred.hp>=g.pred.ap;
 var team=pickHome?g.hI:g.aI,opp=pickHome?g.aI:g.hI;
-var tid=pickHome?(g.hId||g.pg.hId):(g.aId||g.pg.aId);
 var mlP=Math.max(g.pred.hp,g.pred.ap);
+var _cands=async function(tid,_ab){
 try{await fetchNBAPlayerStats(tid);}catch(e){}
 var cache=NBAPlayerStatsCache['t'+tid]||{players:{}};
 var ros={};
@@ -2671,27 +2673,41 @@ if(pr>=0.70&&(!pick||line>pick.line))pick={line:line,p:pr,h10:h10,n10:L10.length
 });
 if(pick&&(!top||pick.p>top.p))top={pid:pid,name:p.name,k:k,line:pick.line,p:pick.p,h10:pick.h10,n10:pick.n10,avg:avg(L10,k)};
 });
-if(top)best.push(top);
+if(top){top.team=_ab;best.push(top);}
 });
 best.sort(function(a,b){return b.p-a.p;});
-var ml={type:'ML',pick:team.a+' ML',p:mlP,note:'model win prob'};
-var props=best.slice(0,3).map(function(b){return {type:'Prop',pick:b.name+' '+b.line+'+ '+LBL[b.k],p:b.p,note:'hit '+b.h10+' of last '+b.n10+' (avg '+b.avg.toFixed(1)+')',pid:b.pid,stat:b.k,line:b.line};});
+return best;};
+var _hC=await _cands(g.hId||g.pg.hId,g.hI.a),_aC=await _cands(g.aId||g.pg.aId,g.aI.a);
+var pool=_hC.concat(_aC).sort(function(a,b){return b.p-a.p;});
+/* v435: pick props from BOTH teams; at least 1 from each side, up to 6 legs */
+var _mix=function(pool,n){var sel=[],cnt={},cap=Math.max(2,n-1);pool.forEach(function(c){if(sel.length>=n)return;if((cnt[c.team]||0)>=cap)return;sel.push(c);cnt[c.team]=(cnt[c.team]||0)+1;});return sel;};
+var ml={type:'ML',pick:team.a+' ML',p:mlP,note:'model win prob',team:team.a};
+var _toLeg=function(b){return {type:'Prop',pick:b.name+' '+b.line+'+ '+LBL[b.k],p:b.p,note:'hit '+b.h10+' of last '+b.n10+' (avg '+b.avg.toFixed(1)+')',pid:b.pid,stat:b.k,line:b.line,team:b.team};};
 var pars=[];
-if(props.length>=2)pars.push([ml].concat(props.slice(0,2)));
-if(props.length>=3)pars.push([ml].concat(props.slice(0,3)));
-pars.forEach(function(legs){var pr=legs.reduce(function(m,l){return m*l.p;},1);out.push({g:g,team:team,opp:opp,legs:legs,p:pr,odds:fmtA(pr)});});
+var _add=function(lbl,legs,ord){if(legs.length>=3)pars.push({lbl:lbl,legs:legs,ord:ord});};
+/* v436: Balanced (4), Big (6), Alternate (4, different players), Props Only (4, no ML) */
+var _s3=_mix(pool,3);_add('Balanced',[ml].concat(_s3.map(_toLeg)),1);
+var _s5=_mix(pool,5);if(_s5.length>3)_add('Big',[ml].concat(_s5.map(_toLeg)),2);
+var _used={};_s3.forEach(function(c){_used[c.pid]=1;});
+var _alt=_mix(pool.filter(function(c){return !_used[c.pid];}),3);if(_alt.length>=3)_add('Alternate',[ml].concat(_alt.map(_toLeg)),3);
+var _po=_mix(pool,4);if(_po.length>=3)_add('Props Only',_po.map(_toLeg),4);
+pars.forEach(function(x){var pr=x.legs.reduce(function(m,l){return m*l.p;},1);out.push({g:g,gi:gi,team:team,opp:opp,legs:x.legs,p:pr,odds:fmtA(pr),lbl:x.lbl,ord:x.ord});});
 }
-out.sort(function(a,b){return b.p-a.p;});
-window._plpSGP=out;
+out.sort(function(a,b){return (a.gi-b.gi)||((a.ord||0)-(b.ord||0));});/* v435: grouped by game */
+window._plpSGP=out;try{plpPTLog(out,'nba');}catch(e){}
 if(!out.length){el.innerHTML='<div class="no-data">Not enough player history yet to build same-game parlays for today\'s games.</div>';return;}
 var h='<div style="font-size:9px;color:#888;text-align:center;margin:4px 0 8px">ML = model pick. Each prop is the highest line that player has hit in about 70%+ of recent games. Odds are fair odds with no sportsbook cut.</div>';
+var _bod=out.map(function(sp,ix){return {sp:sp,ix:ix};}).sort(function(a,b){return b.sp.p-a.sp.p;}).slice(0,5);
+h+='<div class="gc" style="padding:10px;margin-bottom:12px;border:1px solid rgba(255,213,79,.35);background:rgba(255,213,79,.05)"><div style="font-size:12px;font-weight:900;color:#ffd54f">\u2B50 Best of the Day</div><div style="font-size:8px;color:#888;margin-bottom:6px">The 5 most likely parlays across every game</div>';
+_bod.forEach(function(b,r){var sp=b.sp;h+='<div style="padding:6px 0;border-top:1px solid rgba(255,213,79,.15)"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span style="font-size:11px;font-weight:800;color:#e0e0e0">'+(r+1)+'. '+sp.g.aI.a+' @ '+sp.g.hI.a+' <span style="color:#bb86fc;font-size:9px">'+(sp.lbl||'')+' \u00B7 '+sp.legs.length+' legs</span></span><span style="font-size:12px;font-weight:900;color:#66bb6a;white-space:nowrap">'+(sp.p*100).toFixed(1)+'% <span style="font-size:10px;color:#e0e0e0">'+sp.odds+'</span></span></div><div style="font-size:8px;color:#aaa;margin-top:2px">'+sp.legs.map(function(l){return l.pick;}).join(' \u00B7 ')+'</div><div style="text-align:right;margin-top:3px"><button class="xb plp-sgp-save" data-i="'+b.ix+'">Save</button></div></div>';});
+h+='</div>';
 out.forEach(function(sp,idx){
 var cc=sp.p>=0.35?'#66bb6a':sp.p>=0.22?'#ffd54f':'#ffa726';
 h+='<div class="gc" style="padding:10px;margin-bottom:8px">';
-h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-size:12px;font-weight:800;color:#89CFF0">'+sp.g.aI.a+' @ '+sp.g.hI.a+'</span><span style="font-size:9px;color:#888">'+sp.legs.length+'-leg SGP</span></div>';
+h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-size:12px;font-weight:800;color:#89CFF0">'+sp.g.aI.a+' @ '+sp.g.hI.a+'</span><span style="font-size:9px;color:#888">'+(sp.lbl?'<b style="color:#bb86fc">'+sp.lbl.toUpperCase()+'</b> \u00B7 ':'')+sp.legs.length+'-leg SGP</span></div>';
 sp.legs.forEach(function(l){
 var lc=l.p>=0.75?'#66bb6a':l.p>=0.6?'#ffd54f':'#ffa726';
-h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-top:1px solid rgba(137,207,240,.06)"><div><div style="font-size:11px;font-weight:700;color:#e0e0e0">'+(l.type==='ML'?'\uD83C\uDFC6 ':'\uD83C\uDFC0 ')+l.pick+'</div><div style="font-size:8px;color:#888">'+l.note+'</div></div><div style="text-align:right"><div style="font-size:12px;font-weight:800;color:'+lc+'">'+(l.p*100).toFixed(0)+'%</div><div style="font-size:8px;color:#888">'+fmtA(l.p)+'</div></div></div>';
+h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-top:1px solid rgba(137,207,240,.06)"><div><div style="font-size:11px;font-weight:700;color:#e0e0e0">'+(l.type==='ML'?'\uD83C\uDFC6 ':'\uD83C\uDFC0 ')+l.pick+(l.team&&l.type!=='ML'?' <span style="font-size:8px;font-weight:800;color:#89CFF0">'+l.team+'</span>':'')+'</div><div style="font-size:8px;color:#888">'+l.note+'</div></div><div style="text-align:right"><div style="font-size:12px;font-weight:800;color:'+lc+'">'+(l.p*100).toFixed(0)+'%</div><div style="font-size:8px;color:#888">'+fmtA(l.p)+'</div></div></div>';
 });
 h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid rgba(137,207,240,.15)"><div><span style="font-size:9px;color:#888">Chance all hit: </span><span style="font-size:13px;font-weight:900;color:'+cc+'">'+(sp.p*100).toFixed(1)+'%</span><span style="font-size:11px;color:#e0e0e0;font-weight:700;margin-left:6px">'+sp.odds+'</span></div><button class="xb plp-sgp-save" data-i="'+idx+'">Save</button></div>';
 h+='</div>';
@@ -2699,7 +2715,7 @@ h+='</div>';
 el.innerHTML=h;
 el.querySelectorAll('.plp-sgp-save').forEach(function(b){b.addEventListener('click',function(){
 var sp=window._plpSGP[parseInt(this.getAttribute('data-i'))];if(!sp)return;
-PM.addParlay(sp.legs.map(function(l){return {type:l.type,pick:l.pick,odds:fmtA(l.p),gpk:sp.g.gpk,team:sp.team.a,pid:l.pid||'',stat:l.stat||'',line:l.line||0};}),0,sp.odds,0,'NBA SGP');
+PM.addParlay(sp.legs.map(function(l){return {type:l.type,pick:l.pick,odds:fmtA(l.p),gpk:sp.g.gpk,team:l.team||sp.team.a,pid:l.pid||'',stat:l.stat||'',line:l.line||0};}),0,sp.odds,0,'NBA SGP');
 this.textContent='Saved \u2713';this.disabled=true;
 });});
 }catch(e){el.innerHTML='<div class="no-data">Could not build parlays: '+e.message+'</div>';}
@@ -2786,6 +2802,108 @@ h+='<div style="text-align:center;margin:8px 0"><button class="xb" id="lp-refres
 el.innerHTML=h;
 var rb=document.getElementById('lp-refresh');if(rb)rb.addEventListener('click',renderLiveProps);
 if(anyLive)_plpLPTimer=setTimeout(function(){var on=document.querySelector('.tab.on[data-t="lp"]');if(on&&SPORT==='nba')renderLiveProps();},60000);
+}
+
+
+/* ===== v437: PARLAY TRACKER (auto-logs generated SGPs, grades them after games, weekly record) ===== */
+var PT={d:{p:[],agg:{}},
+init:function(){try{var x=JSON.parse(localStorage.getItem('plp_ptrk')||'null');if(x&&x.p)this.d=x;if(!this.d.agg)this.d.agg={};}catch(e){}},
+save:function(){try{localStorage.setItem('plp_ptrk',JSON.stringify(this.d));}catch(e){console.log('parlay tracker save failed',e.message);}},
+reset:function(){this.d={p:[],agg:{}};this.save();}};
+PT.init();
+function plpWeekKey(d){var x=new Date(d);var day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);x.setHours(0,0,0,0);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');}
+function _plpNAb(a){a=String(a||'').toUpperCase();return a==='WAS'?'WSH':a;}
+function plpPTLog(out,sport){
+if(!out||!out.length)return;
+var top=out.map(function(sp,i){return {i:i,p:sp.p};}).sort(function(a,b){return b.p-a.p;}).slice(0,5).map(function(x){return x.i;});
+var have={};PT.d.p.forEach(function(x){have[x.id]=1;});var n=0;
+out.forEach(function(sp,i){
+var st=sp.g&&sp.g.pg&&sp.g.pg.status;if(st==='live'||st==='final')return;
+var id=sp.g.gpk+'|'+(sp.lbl||sp.legs.length);if(have[id])return;
+PT.d.p.push({id:id,sport:sport,gpk:sp.g.gpk,m:sp.g.aI.a+' @ '+sp.g.hI.a,lbl:sp.lbl||(sp.legs.length+'-leg'),bod:top.indexOf(i)>-1,prob:+sp.p.toFixed(4),odds:sp.odds,date:(sp.g.pg&&sp.g.pg.date)||new Date().toISOString(),ts:Date.now(),res:null,
+legs:sp.legs.map(function(l){return {t:l.type,k:l.pick,p:+(l.p||0).toFixed(3),pid:l.pid||'',s:l.stat||'',ln:l.line||0,tm:l.team||'',r:null};})});
+n++;});
+if(PT.d.p.length>1200)PT.d.p=PT.d.p.slice(-1200);
+if(n){PT.save();console.log('PARLAY TRACKER: logged '+n+' new '+sport.toUpperCase()+' parlays');}
+}
+function _plpFinal(b){try{var c=b.header.competitions[0];if(!(c.status&&c.status.type&&c.status.type.completed))return null;var w=null;(c.competitors||[]).forEach(function(t){if(t.winner)w=t.team.abbreviation;});return {w:w};}catch(e){return null;}}
+function _plpLegStat(b,sport,pid,stat){
+var found=false,val=0;
+((b.boxscore&&b.boxscore.players)||[]).forEach(function(tb){(tb.statistics||[]).forEach(function(cat){
+var lb=(cat.labels||[]).map(function(x){return String(x).toUpperCase();}),cn=cat.name||'';
+(cat.athletes||[]).forEach(function(a){
+if(String(a.athlete&&a.athlete.id)!==String(pid))return;var v=a.stats||[];if(!v.length)return;found=true;
+var g=function(l){var i=lb.indexOf(l);return i>-1?(parseFloat(String(v[i]).split(/[-\/]/)[0])||0):0;};
+if(sport==='nba'){if(stat==='pts')val=g('PTS');else if(stat==='reb')val=g('REB');else if(stat==='ast')val=g('AST');else if(stat==='tpm')val=g('3PT');}
+else{if(stat==='passYds'&&cn==='passing')val=g('YDS');if(stat==='rushYds'&&cn==='rushing')val=g('YDS');if(stat==='recYds'&&cn==='receiving')val=g('YDS');if(stat==='rec'&&cn==='receiving')val=g('REC');}
+});});});
+return found?val:null;
+}
+async function plpGradeParlays(force){
+if(window._plpPTBusy)return 0;
+if(!force&&window._plpPTLast&&Date.now()-window._plpPTLast<60000)return 0;
+window._plpPTBusy=true;window._plpPTLast=Date.now();var changed=0;
+try{
+var pend=PT.d.p.filter(function(x){return !x.res&&new Date(x.date).getTime()<Date.now()-2*3600*1000;});
+var pm=((typeof PM!=='undefined'&&PM.d&&PM.d.parlays)||[]).filter(function(p){return !p.result&&(p.type==='NBA SGP'||p.type==='NFL SGP')&&(p.legs||[]).length&&p.legs.every(function(l){return l.gpk;})&&Date.now()-(p.ts||0)>2*3600*1000;});
+var ev={};pend.forEach(function(x){ev[x.gpk]=1;});pm.forEach(function(p){p.legs.forEach(function(l){ev[l.gpk]=1;});});
+var boxes={};
+var keys=Object.keys(ev);
+for(var i=0;i<keys.length;i++){var gk=keys[i],sp=gk.split('_')[0],id=gk.split('_')[1];
+var u=sp==='nba'?'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event='+id:'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/summary?event='+id;
+try{var b=await fetch(u).then(function(r){return r.json();});if(_plpFinal(b))boxes[gk]=b;}catch(e){}}
+var leg=function(gk,t,tm,pid,stat,line){var b=boxes[gk];if(!b)return null;
+if(t==='ML'){var f=_plpFinal(b);return f&&f.w?(_plpNAb(f.w)===_plpNAb(tm)?'W':'L'):null;}
+var v=_plpLegStat(b,gk.split('_')[0],pid,stat);if(v===null)return 'V';return v>=line?'W':'L';};
+var settle=function(rs){if(rs.some(function(r){return r===null;}))return null;var lv=rs.filter(function(r){return r!=='V';});if(!lv.length)return 'V';return lv.every(function(r){return r==='W';})?'W':'L';};
+pend.forEach(function(x){
+var rs=x.legs.map(function(l){var r=leg(x.gpk,l.t,l.tm,l.pid,l.s,l.ln);l.r=r;return r;});
+var res=settle(rs);if(!res)return;x.res=res;changed++;
+var wk=plpWeekKey(x.date),A=PT.d.agg[wk]||(PT.d.agg[wk]={});
+var add=function(k){var c=A[k]||(A[k]={w:0,l:0,v:0,pS:0,lw:0,ll:0});if(res==='W')c.w++;else if(res==='L')c.l++;else c.v++;if(res!=='V')c.pS+=x.prob;rs.forEach(function(r){if(r==='W')c.lw++;else if(r==='L')c.ll++;});};
+add(x.sport+'|'+x.lbl);if(x.bod)add(x.sport+'|BOD');
+});
+pm.forEach(function(p){var rs=p.legs.map(function(l){return leg(l.gpk,l.type,l.team,l.pid,l.stat,l.line);});var res=settle(rs);if(!res)return;p.result=res==='V'?'P':res;p.legRes=rs;changed++;});
+if(changed){PT.save();if(pm.length&&typeof PM!=='undefined')PM.save();console.log('PARLAY TRACKER: graded '+changed+' parlays');}
+}catch(e){console.log('parlay grading failed',e.message);}
+window._plpPTBusy=false;return changed;
+}
+function plpRenderPT(){
+var el=document.getElementById('plp-ptrk');if(!el)return;
+var sport=SPORT==='nfl'?'nfl':(SPORT==='nba'?'nba':null);
+if(!sport){el.innerHTML='';return;}
+var tot={w:0,l:0,v:0,pS:0,lw:0,ll:0},by={},weeks=[];
+Object.keys(PT.d.agg).sort().forEach(function(wk){var A=PT.d.agg[wk],ww={w:0,l:0};
+Object.keys(A).forEach(function(k){var sp=k.split('|')[0],lb=k.slice(sp.length+1);if(sp!==sport)return;var c=A[k];
+if(lb!=='BOD'){tot.w+=c.w;tot.l+=c.l;tot.v+=c.v;tot.pS+=c.pS;tot.lw+=c.lw;tot.ll+=c.ll;ww.w+=c.w;ww.l+=c.l;}
+var B=by[lb]||(by[lb]={w:0,l:0,pS:0});B.w+=c.w;B.l+=c.l;B.pS+=c.pS;});
+if(ww.w+ww.l)weeks.push({wk:wk,w:ww.w,l:ww.l});});
+var pct=function(a,b){return b?Math.round(a/b*100)+'%':'-';};
+var n=tot.w+tot.l,pend=PT.d.p.filter(function(x){return x.sport===sport&&!x.res;}).length;
+var box=function(v,l,c){return '<div class="conf-box"><div style="font-size:14px;font-weight:800;color:'+(c||'#e0e0e0')+'">'+v+'</div><div style="font-size:8px;color:#888">'+l+'</div></div>';};
+var h='<div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="var c=this.nextElementSibling;c.style.display=c.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'.min-arrow\').textContent=c.style.display===\'none\'?\'\u25B6\':\'\u25BC\'">';
+h+='<div class="trk-title">\uD83D\uDCC8 Parlay Tracker ('+sport.toUpperCase()+')</div><span class="min-arrow" style="color:#89CFF0;font-size:12px">\u25BC</span></div><div>';
+h+='<div style="font-size:8px;color:#888;text-align:center;margin-bottom:6px">Every parlay you build before games start is logged automatically, then graded once the game is final. Build them each day to track them.</div>';
+h+='<div class="conf-grid">'+box(tot.w+'-'+tot.l,'RECORD',tot.w>=tot.l?'#66bb6a':'#ef5350')+box(pct(tot.w,n),'HIT RATE','#89CFF0')+box(n?Math.round(tot.pS/n*100)+'%':'-','EXPECTED','#ffd54f')+box(pct(tot.lw,tot.lw+tot.ll),'LEG HIT %','#bb86fc')+box(pend,'PENDING','#888')+'</div>';
+var order=['Balanced','Big','Alternate','Props Only','BOD'];
+h+='<div class="trk-sec"><div class="trk-sec-title">By Parlay Type</div><table style="width:100%;table-layout:fixed;font-size:10px;border-collapse:collapse;color:#e0e0e0"><colgroup><col style="width:40%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>';
+h+='<tr style="color:#89CFF0;font-weight:700"><td>Type</td><td style="text-align:center">Record</td><td style="text-align:center">Hit %</td><td style="text-align:center">Expected</td></tr>';
+order.concat(Object.keys(by).filter(function(k){return order.indexOf(k)<0;})).forEach(function(k){var B=by[k];if(!B)return;var m=B.w+B.l,hit=m?B.w/m:0,exp=m?B.pS/m:0;
+h+='<tr style="border-top:1px solid rgba(137,207,240,.06)"><td>'+(k==='BOD'?'\u2B50 Best of the Day':k)+'</td><td style="text-align:center">'+B.w+'-'+B.l+'</td><td style="text-align:center;font-weight:800;color:'+(hit>=exp?'#66bb6a':'#ef5350')+'">'+pct(B.w,m)+'</td><td style="text-align:center;color:#888">'+(m?Math.round(exp*100)+'%':'-')+'</td></tr>';});
+if(!Object.keys(by).length)h+='<tr><td colspan="4" style="text-align:center;color:#888;padding:6px">No graded parlays yet</td></tr>';
+h+='</table><div style="font-size:7px;color:#666;margin-top:2px">Green = hitting at or above the model\'s expected rate.</div></div>';
+if(weeks.length){h+='<div class="trk-sec"><div class="trk-sec-title">By Week</div>';
+weeks.slice(-8).reverse().forEach(function(w){var d=new Date(w.wk+'T12:00:00');h+='<div class="trk-row"><span>Week of '+d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+'</span><span><b>'+w.w+'-'+w.l+'</b> <span style="color:#888">('+pct(w.w,w.w+w.l)+')</span></span></div>';});h+='</div>';}
+var rec=PT.d.p.filter(function(x){return x.sport===sport&&x.res;}).slice(-10).reverse();
+if(rec.length){h+='<div class="trk-sec"><div class="trk-sec-title">Recent Results</div>';
+rec.forEach(function(x){var rc=x.res==='W'?'#66bb6a':(x.res==='L'?'#ef5350':'#888');
+h+='<div style="padding:5px 0;border-top:1px solid rgba(137,207,240,.06)"><div style="display:flex;justify-content:space-between;font-size:10px"><span style="font-weight:700">'+x.m+' <span style="color:#bb86fc;font-size:8px">'+x.lbl+(x.bod?' \u2B50':'')+'</span></span><span style="font-weight:900;color:'+rc+'">'+(x.res==='W'?'HIT':(x.res==='L'?'MISS':'VOID'))+'</span></div>';
+h+='<div style="font-size:8px;line-height:1.5">'+x.legs.map(function(l){var c=l.r==='W'?'#66bb6a':(l.r==='L'?'#ef5350':'#888');return '<span style="color:'+c+'">'+(l.r==='W'?'\u2713':(l.r==='L'?'\u2717':'\u2298'))+' '+l.k+'</span>';}).join(' &nbsp;')+'</div></div>';});
+h+='</div>';}
+h+='<div style="text-align:center;margin:8px 0"><button class="xb" id="pt-grade">Grade Now</button> <button class="rst-btn" id="pt-reset">Reset Parlay Tracker</button></div></div>';
+el.innerHTML=h;
+var gb=document.getElementById('pt-grade');if(gb)gb.addEventListener('click',function(){gb.textContent='Grading...';plpGradeParlays(true).then(function(){renderParlays();});});
+var rb=document.getElementById('pt-reset');if(rb)rb.addEventListener('click',function(){if(confirm('Reset the parlay tracker? This clears every logged parlay and its record.')){PT.reset();plpRenderPT();}});
 }
 
 /* ===== SMART PARLAY GENERATOR ===== */
@@ -9420,7 +9538,8 @@ var fmtA=function(p){p=Math.max(0.01,Math.min(0.99,p));return p>=0.5?String(Math
 var out=[];
 for(var gi=0;gi<games.length;gi++){
 var g=games[gi];el.innerHTML='<div class="ld"><div class="spin"></div> Building NFL same-game parlays... game '+(gi+1)+' of '+games.length+'</div>';
-var home=g.pred.hp>=g.pred.ap,tid=home?g.hId:g.aId,ab=home?g.hI.a:g.aI.a,mlP=Math.max(g.pred.hp,g.pred.ap);
+var home=g.pred.hp>=g.pred.ap,ab=home?g.hI.a:g.aI.a,mlP=Math.max(g.pred.hp,g.pred.ap);
+var _cands=async function(tid,_ab){
 var logs=await plpNFLGameLogs(tid),ok=await plpNFLRosterOK(tid),useOk=Object.keys(ok).length>5,_pm=await plpNFLRosterPos(tid);
 var cands=[];
 Object.keys(logs).forEach(function(pid){var p=logs[pid];if(useOk&&!ok[String(p.name).toLowerCase()])return;var lg=p.logs||[];if(lg.length<3)return;
@@ -9431,24 +9550,40 @@ var avg5=L5.reduce(function(t,x){return t+(x[k]||0);},0)/L5.length;if(avg5<(k===
 var pick=null;cfg.lines.forEach(function(line){var h5=L5.filter(function(x){return (x[k]||0)>=line;}).length,hs=lg.filter(function(x){return (x[k]||0)>=line;}).length;
 var pr=0.6*((h5+1)/(L5.length+2))+0.4*((hs+1)/(lg.length+2));if(pr>=0.62&&(!pick||line>pick.line))pick={line:line,p:pr,h5:h5,n5:L5.length};/* v433: 68% -> 62% */});
 if(pick&&(!best||pick.p>best.p))best={pid:pid,name:p.name,pos:p.pos,k:k,line:pick.line,p:pick.p,h5:pick.h5,n5:pick.n5,avg:avg5};});
-if(best)cands.push(best);});
+if(best){best.team=_ab;cands.push(best);}});
 cands.sort(function(a,b){return b.p-a.p;});
-var ml={type:'ML',pick:ab+' ML',p:mlP,note:'model win prob'};
-var props=cands.slice(0,3).map(function(b){return {type:'Prop',pick:b.name+' ('+b.pos+') '+b.line+'+ '+NFL_PSTATS[b.k].lbl,p:b.p,note:'hit '+b.h5+' of last '+b.n5+' (avg '+b.avg.toFixed(1)+')',pid:b.pid,stat:b.k,line:b.line};});
-var sets=[];if(props.length>=2)sets.push([ml].concat(props.slice(0,2)));if(props.length>=3)sets.push([ml].concat(props.slice(0,3)));
-sets.forEach(function(legs){var pr=legs.reduce(function(m,l){return m*l.p;},1);out.push({g:g,ab:ab,legs:legs,p:pr,odds:fmtA(pr)});});
+return cands;};
+var _hC=await _cands(g.hId,g.hI.a),_aC=await _cands(g.aId,g.aI.a);
+var pool=_hC.concat(_aC).sort(function(a,b){return b.p-a.p;});
+/* v435: pick props from BOTH teams; at least 1 from each side, up to 6 legs */
+var _mix=function(pool,n){var sel=[],cnt={},cap=Math.max(2,n-1);pool.forEach(function(c){if(sel.length>=n)return;if((cnt[c.team]||0)>=cap)return;sel.push(c);cnt[c.team]=(cnt[c.team]||0)+1;});return sel;};
+var ml={type:'ML',pick:ab+' ML',p:mlP,note:'model win prob',team:ab};
+var _toLeg=function(b){return {type:'Prop',pick:b.name+' ('+b.pos+') '+b.line+'+ '+NFL_PSTATS[b.k].lbl,p:b.p,note:'hit '+b.h5+' of last '+b.n5+' (avg '+b.avg.toFixed(1)+')',pid:b.pid,stat:b.k,line:b.line,team:b.team};};
+var sets=[];
+var _add=function(lbl,legs,ord){if(legs.length>=3)sets.push({lbl:lbl,legs:legs,ord:ord});};
+/* v436: Balanced (4), Big (6), Alternate (4, different players), Props Only (4, no ML) */
+var _s3=_mix(pool,3);_add('Balanced',[ml].concat(_s3.map(_toLeg)),1);
+var _s5=_mix(pool,5);if(_s5.length>3)_add('Big',[ml].concat(_s5.map(_toLeg)),2);
+var _used={};_s3.forEach(function(c){_used[c.pid]=1;});
+var _alt=_mix(pool.filter(function(c){return !_used[c.pid];}),3);if(_alt.length>=3)_add('Alternate',[ml].concat(_alt.map(_toLeg)),3);
+var _po=_mix(pool,4);if(_po.length>=3)_add('Props Only',_po.map(_toLeg),4);
+sets.forEach(function(x){var pr=x.legs.reduce(function(m,l){return m*l.p;},1);out.push({g:g,gi:gi,ab:ab,legs:x.legs,p:pr,odds:fmtA(pr),lbl:x.lbl,ord:x.ord});});
 }
-out.sort(function(a,b){return b.p-a.p;});window._plpNFLSGP=out;
+out.sort(function(a,b){return (a.gi-b.gi)||((a.ord||0)-(b.ord||0));});window._plpNFLSGP=out;try{plpPTLog(out,'nfl');}catch(e){}
 if(!out.length){el.innerHTML='<div class="no-data">No NFL same-game parlays found. Games checked: '+games.length+'. Each parlay needs at least 2 healthy players with 3+ games whose prop has hit in about 62% of games. Run the parlay test in the console to see which step is empty.</div>';return;}
 var h='<div style="font-size:9px;color:#888;text-align:center;margin:4px 0 8px">ML = model pick. Each prop is the highest line that player has cleared in about 68%+ of games, with the last 5 weighted more. Out, Doubtful, IR and day-to-day players are skipped. Odds are fair odds with no sportsbook cut.</div>';
+var _bod=out.map(function(sp,ix){return {sp:sp,ix:ix};}).sort(function(a,b){return b.sp.p-a.sp.p;}).slice(0,5);
+h+='<div class="gc" style="padding:10px;margin-bottom:12px;border:1px solid rgba(255,213,79,.35);background:rgba(255,213,79,.05)"><div style="font-size:12px;font-weight:900;color:#ffd54f">\u2B50 Best of the Day</div><div style="font-size:8px;color:#888;margin-bottom:6px">The 5 most likely parlays across every game</div>';
+_bod.forEach(function(b,r){var sp=b.sp;h+='<div style="padding:6px 0;border-top:1px solid rgba(255,213,79,.15)"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span style="font-size:11px;font-weight:800;color:#e0e0e0">'+(r+1)+'. '+sp.g.aI.a+' @ '+sp.g.hI.a+' <span style="color:#bb86fc;font-size:9px">'+(sp.lbl||'')+' \u00B7 '+sp.legs.length+' legs</span></span><span style="font-size:12px;font-weight:900;color:#66bb6a;white-space:nowrap">'+(sp.p*100).toFixed(1)+'% <span style="font-size:10px;color:#e0e0e0">'+sp.odds+'</span></span></div><div style="font-size:8px;color:#aaa;margin-top:2px">'+sp.legs.map(function(l){return l.pick;}).join(' \u00B7 ')+'</div><div style="text-align:right;margin-top:3px"><button class="xb plp-nsgp-save" data-i="'+b.ix+'">Save</button></div></div>';});
+h+='</div>';
 out.forEach(function(sp,idx){var cc=sp.p>=0.35?'#66bb6a':sp.p>=0.22?'#ffd54f':'#ffa726';
-h+='<div class="gc" style="padding:10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:12px;font-weight:800;color:#89CFF0">'+sp.g.aI.a+' @ '+sp.g.hI.a+'</span><span style="font-size:9px;color:#888">'+sp.legs.length+'-leg SGP</span></div>';
+h+='<div class="gc" style="padding:10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:12px;font-weight:800;color:#89CFF0">'+sp.g.aI.a+' @ '+sp.g.hI.a+'</span><span style="font-size:9px;color:#888">'+(sp.lbl?'<b style="color:#bb86fc">'+sp.lbl.toUpperCase()+'</b> \u00B7 ':'')+sp.legs.length+'-leg SGP</span></div>';
 sp.legs.forEach(function(l){var lc=l.p>=0.75?'#66bb6a':l.p>=0.6?'#ffd54f':'#ffa726';
-h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-top:1px solid rgba(137,207,240,.06)"><div><div style="font-size:11px;font-weight:700;color:#e0e0e0">'+(l.type==='ML'?'\uD83C\uDFC6 ':'\uD83C\uDFC8 ')+l.pick+'</div><div style="font-size:8px;color:#888">'+l.note+'</div></div><div style="text-align:right"><div style="font-size:12px;font-weight:800;color:'+lc+'">'+(l.p*100).toFixed(0)+'%</div><div style="font-size:8px;color:#888">'+fmtA(l.p)+'</div></div></div>';});
+h+='<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-top:1px solid rgba(137,207,240,.06)"><div><div style="font-size:11px;font-weight:700;color:#e0e0e0">'+(l.type==='ML'?'\uD83C\uDFC6 ':'\uD83C\uDFC8 ')+l.pick+(l.team&&l.type!=='ML'?' <span style="font-size:8px;font-weight:800;color:#89CFF0">'+l.team+'</span>':'')+'</div><div style="font-size:8px;color:#888">'+l.note+'</div></div><div style="text-align:right"><div style="font-size:12px;font-weight:800;color:'+lc+'">'+(l.p*100).toFixed(0)+'%</div><div style="font-size:8px;color:#888">'+fmtA(l.p)+'</div></div></div>';});
 h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid rgba(137,207,240,.15)"><div><span style="font-size:9px;color:#888">Chance all hit: </span><span style="font-size:13px;font-weight:900;color:'+cc+'">'+(sp.p*100).toFixed(1)+'%</span><span style="font-size:11px;color:#e0e0e0;font-weight:700;margin-left:6px">'+sp.odds+'</span></div><button class="xb plp-nsgp-save" data-i="'+idx+'">Save</button></div></div>';});
 el.innerHTML=h;
 el.querySelectorAll('.plp-nsgp-save').forEach(function(b){b.addEventListener('click',function(){var sp=window._plpNFLSGP[parseInt(this.getAttribute('data-i'))];if(!sp)return;
-PM.addParlay(sp.legs.map(function(l){return {type:l.type,pick:l.pick,odds:fmtA(l.p),gpk:sp.g.gpk,team:sp.ab,pid:l.pid||'',stat:l.stat||'',line:l.line||0,sport:'nfl'};}),0,sp.odds,0,'NFL SGP');this.textContent='Saved \u2713';this.disabled=true;});});
+PM.addParlay(sp.legs.map(function(l){return {type:l.type,pick:l.pick,odds:fmtA(l.p),gpk:sp.g.gpk,team:l.team||sp.ab,pid:l.pid||'',stat:l.stat||'',line:l.line||0,sport:'nfl'};}),0,sp.odds,0,'NFL SGP');this.textContent='Saved \u2713';this.disabled=true;});});
 }catch(e){el.innerHTML='<div class="no-data">Could not build NFL parlays: '+e.message+'</div>';}
 }
 
