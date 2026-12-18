@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v448</title>
+<title>PlutoLil Picks v450</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -281,7 +281,7 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 <body>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v448</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v450</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="ref-btn">Refresh</button>
@@ -336,7 +336,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v448'; /* shown in the header + browser tab */
+var PLP_VERSION='v450'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -2696,18 +2696,21 @@ var h='<div style="font-size:9px;color:#888;text-align:center;margin:4px 0 8px">
 /* v440: HAIL MARY - props only, the best 2-3 props from EVERY team, one parlay (4+ upcoming games only) */
 var _hmUp=_HM.filter(function(x){var st=x.g.pg&&x.g.pg.status;return st!=='live'&&st!=='final';});
 window._plpHM=window._plpHM||{};window._plpHM['nba']=null;
-if(_hmUp.length>=4&&typeof _toLeg==='function'){
-var _per=_hmUp.length<=5?3:2,_hl=[],_tl=[],_teams=0,_last=0;
+/* v449: MINI HAIL MARY on 2-3 game nights (NBA only): up to 4/3 props per team, cap 16/18, legs 72%+, max 2 REB + 2 AST per team */
+var _mini=_hmUp.length>=2&&_hmUp.length<=3;
+var _miniPick=function(list,n){var o=[],c={reb:0,ast:0};(list||[]).forEach(function(b){if(o.length>=n||b.p<0.72)return;if((b.k==='reb'||b.k==='ast')&&c[b.k]>=2)return;if(c[b.k]!==undefined)c[b.k]++;o.push(b);});return o;};
+if((_hmUp.length>=4||_mini)&&typeof _toLeg==='function'){
+var _per=_mini?(_hmUp.length===2?4:3):(_hmUp.length<=5?3:2),_cap=_mini?(_hmUp.length===2?16:18):24,_hl=[],_tl=[],_teams=0,_last=0;
 _hmUp.forEach(function(x){try{var d=new Date(x.g.pg.date).getTime();if(d>_last)_last=d;}catch(e){}
-x.c.forEach(function(list){var pk=(list||[]).slice(0,_per);if(pk.length){_teams++;_tl.push({g:x.g,pk:pk});}});});
+x.c.forEach(function(list){var pk=_mini?_miniPick(list,_per):(list||[]).slice(0,_per);if(pk.length){_teams++;_tl.push({g:x.g,pk:pk});}});});
 /* v442: cap at 24 legs - round-robin (every team's best prop first, then 2nd best...) so all teams stay in */
-for(var _r=0;_r<_per&&_hl.length<24;_r++){_tl.forEach(function(t){if(_hl.length>=24||!t.pk[_r])return;var L=_toLeg(t.pk[_r]);L.g=t.g.gpk;L.m=t.g.aI.a+' @ '+t.g.hI.a;_hl.push(L);});}
+for(var _r=0;_r<_per&&_hl.length<_cap;_r++){_tl.forEach(function(t){if(_hl.length>=_cap||!t.pk[_r])return;var L=_toLeg(t.pk[_r]);L.g=t.g.gpk;L.m=t.g.aI.a+' @ '+t.g.hI.a;_hl.push(L);});}
 _hl.sort(function(a,b){return a.m<b.m?-1:(a.m>b.m?1:b.p-a.p);});
 if(_hl.length>=6){var _hp=_hl.reduce(function(m,l){return m*l.p;},1);
-window._plpHM['nba']={legs:_hl,p:_hp,odds:fmtA(_hp),games:_hmUp.length,teams:_teams,per:_per,date:new Date(_last||Date.now()).toISOString()};
+window._plpHM['nba']={legs:_hl,p:_hp,odds:fmtA(_hp),games:_hmUp.length,teams:_teams,per:_per,mini:_mini,cap:_cap,date:new Date(_last||Date.now()).toISOString()};
 try{plpPTLogHM(window._plpHM['nba'],'nba');}catch(e){}
 var _H=window._plpHM['nba'],_byG={};_H.legs.forEach(function(l){(_byG[l.m]=_byG[l.m]||[]).push(l);});
-h+='<details class="plp-sgp-game" style="margin-bottom:12px;border:1px solid rgba(239,83,80,.45);border-radius:10px;background:rgba(239,83,80,.05)"><summary style="cursor:pointer;list-style:none;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span><span style="font-size:13px;font-weight:900;color:#ef5350">\uD83C\uDFC0 Hail Mary</span><div style="font-size:9px;color:#888;margin-top:2px">Props only \u00B7 '+_H.legs.length+' legs (max 24) \u00B7 up to '+_H.per+' per team \u00B7 '+_H.teams+' teams \u00B7 '+_H.games+' games</div></span><span style="text-align:right;white-space:nowrap"><span style="font-size:13px;font-weight:900;color:#ef5350">'+(_H.p*100<0.1?'<0.1':(_H.p*100).toFixed(2))+'%</span> <span style="font-size:11px;color:#e0e0e0;font-weight:700">'+_H.odds+'</span> <span class="plp-sgp-arw" style="color:#89CFF0;font-size:11px;margin-left:4px">\u25BC</span></span></summary><div style="padding:0 12px 8px">';
+h+='<details class="plp-sgp-game" style="margin-bottom:12px;border:1px solid rgba(239,83,80,.45);border-radius:10px;background:rgba(239,83,80,.05)"><summary style="cursor:pointer;list-style:none;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span><span style="font-size:13px;font-weight:900;color:#ef5350">\uD83C\uDFC0 '+(_H.mini?'Mini Hail Mary':'Hail Mary')+'</span><div style="font-size:9px;color:#888;margin-top:2px">Props only \u00B7 '+_H.legs.length+' legs (max '+_H.cap+') \u00B7 up to '+_H.per+' per team \u00B7 '+_H.teams+' teams \u00B7 '+_H.games+' games</div></span><span style="text-align:right;white-space:nowrap"><span style="font-size:13px;font-weight:900;color:#ef5350">'+(_H.p*100<0.1?'<0.1':(_H.p*100).toFixed(2))+'%</span> <span style="font-size:11px;color:#e0e0e0;font-weight:700">'+_H.odds+'</span> <span class="plp-sgp-arw" style="color:#89CFF0;font-size:11px;margin-left:4px">\u25BC</span></span></summary><div style="padding:0 12px 8px">';
 h+='<div style="font-size:8px;color:#ef9a9a;margin-bottom:6px">Long shot by design: every leg has to hit. Fair odds, no sportsbook cut.</div>';
 Object.keys(_byG).forEach(function(m){h+='<div style="font-size:10px;font-weight:800;color:#89CFF0;margin:6px 0 2px">'+m+'</div>';
 _byG[m].forEach(function(l){var lc=l.p>=0.75?'#66bb6a':l.p>=0.6?'#ffd54f':'#ffa726';h+='<div style="display:flex;justify-content:space-between;font-size:10px;padding:2px 0;border-top:1px solid rgba(137,207,240,.05)"><span>'+l.pick+' <span style="font-size:8px;font-weight:800;color:#89CFF0">'+(l.team||'')+'</span></span><span style="font-weight:800;color:'+lc+'">'+(l.p*100).toFixed(0)+'%</span></div>';});});
@@ -2875,11 +2878,11 @@ var _pr=document.getElementById('pm-reset');if(_pr)_pr.addEventListener('click',
 
 function plpWeekKey(d){var x=new Date(d);var day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);x.setHours(0,0,0,0);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');}
 function _plpNAb(a){a=String(a||'').toUpperCase();return a==='WAS'?'WSH':a;}
-function plpPTLogHM(H,sport){if(!H)return;var day=String(H.date).slice(0,10),id='hm_'+sport+'_'+day;
+function plpPTLogHM(H,sport){if(!H)return;var day=String(H.date).slice(0,10),id='hm_'+sport+'_'+(H.mini?'mini_':'')+day,_lb=H.mini?'Mini Hail Mary':'Hail Mary';
 if(PT.d.p.some(function(x){return x.id===id;}))return;
-PT.d.p.push({id:id,sport:sport,gpk:id,m:H.games+'-game slate',lbl:'Hail Mary',bod:false,prob:+H.p.toFixed(6),odds:H.odds,date:H.date,ts:Date.now(),res:null,
+PT.d.p.push({id:id,sport:sport,gpk:id,m:H.games+'-game slate',lbl:_lb,bod:false,prob:+H.p.toFixed(6),odds:H.odds,date:H.date,ts:Date.now(),res:null,
 legs:H.legs.map(function(l){return {t:'Prop',k:l.pick,p:+(l.p||0).toFixed(3),pid:l.pid||'',s:l.stat||'',ln:l.line||0,tm:l.team||'',g:l.g,r:null};})});
-PT.save();console.log('PARLAY TRACKER: logged '+sport.toUpperCase()+' Hail Mary ('+H.legs.length+' legs)');}
+PT.save();console.log('PARLAY TRACKER: logged '+sport.toUpperCase()+' '+_lb+' ('+H.legs.length+' legs)');}
 function plpPTLog(out,sport){
 if(!out||!out.length)return;
 var top=out.map(function(sp,i){return {i:i,p:sp.p};}).sort(function(a,b){return b.p-a.p;}).slice(0,5).map(function(x){return x.i;});
@@ -2942,28 +2945,29 @@ if(!sport){el.innerHTML='';return;}
 var tot={w:0,l:0,v:0,pS:0,lw:0,ll:0},by={},weeks=[];
 Object.keys(PT.d.agg).sort().forEach(function(wk){var A=PT.d.agg[wk],ww={w:0,l:0};
 Object.keys(A).forEach(function(k){var sp=k.split('|')[0],lb=k.slice(sp.length+1);if(sp!==sport)return;var c=A[k];
-if(lb!=='BOD'&&lb!=='Hail Mary'){/* v445: Hail Mary tracked separately */tot.w+=c.w;tot.l+=c.l;tot.v+=c.v;tot.pS+=c.pS;tot.lw+=c.lw;tot.ll+=c.ll;ww.w+=c.w;ww.l+=c.l;}
+if(lb!=='BOD'&&lb!=='Hail Mary'&&lb!=='Mini Hail Mary'){/* v445: Hail Mary tracked separately */tot.w+=c.w;tot.l+=c.l;tot.v+=c.v;tot.pS+=c.pS;tot.lw+=c.lw;tot.ll+=c.ll;ww.w+=c.w;ww.l+=c.l;}
 var B=by[lb]||(by[lb]={w:0,l:0,pS:0});B.w+=c.w;B.l+=c.l;B.pS+=c.pS;});
 if(ww.w+ww.l)weeks.push({wk:wk,w:ww.w,l:ww.l});});
 var pct=function(a,b){return b?Math.round(a/b*100)+'%':'-';};
-var n=tot.w+tot.l,pend=PT.d.p.filter(function(x){return x.sport===sport&&!x.res&&x.lbl!=='Hail Mary';}).length;
+var n=tot.w+tot.l,pend=PT.d.p.filter(function(x){return x.sport===sport&&!x.res&&x.lbl!=='Hail Mary'&&x.lbl!=='Mini Hail Mary';}).length;
 var box=function(v,l,c){return '<div class="conf-box"><div style="font-size:14px;font-weight:800;color:'+(c||'#e0e0e0')+'">'+v+'</div><div style="font-size:8px;color:#888">'+l+'</div></div>';};
 var h='<div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" onclick="var c=this.nextElementSibling;c.style.display=c.style.display===\'none\'?\'block\':\'none\';this.querySelector(\'.min-arrow\').textContent=c.style.display===\'none\'?\'\u25B6\':\'\u25BC\'">';
 h+='<div class="trk-title">\uD83D\uDCC8 Parlay Tracker ('+sport.toUpperCase()+')</div><span class="min-arrow" style="color:#89CFF0;font-size:12px">\u25BC</span></div><div>';
 h+='<div style="font-size:8px;color:#888;text-align:center;margin-bottom:6px">Every parlay you build before games start is logged automatically, then graded once the game is final. Build them each day to track them.</div>';
 h+='<div class="conf-grid">'+box(tot.w+'-'+tot.l,'RECORD',tot.w>=tot.l?'#66bb6a':'#ef5350')+box(pct(tot.w,n),'HIT RATE','#89CFF0')+box(n?Math.round(tot.pS/n*100)+'%':'-','EXPECTED','#ffd54f')+box(pct(tot.lw,tot.lw+tot.ll),'LEG HIT %','#bb86fc')+box(pend,'PENDING','#888')+'</div>';
-var order=['Balanced','Big','Alternate','Props Only','Hail Mary','BOD'];
+var order=['Balanced','Big','Alternate','Props Only','Hail Mary','Mini Hail Mary','BOD'];
 h+='<div class="trk-sec"><div class="trk-sec-title">By Parlay Type</div><table style="width:100%;table-layout:fixed;font-size:10px;border-collapse:collapse;color:#e0e0e0"><colgroup><col style="width:40%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>';
 h+='<tr style="color:#89CFF0;font-weight:700"><td>Type</td><td style="text-align:center">Record</td><td style="text-align:center">Hit %</td><td style="text-align:center">Expected</td></tr>';
 /* v446: pending counts per type, and always show the Hail Mary row once one is logged */
 var _pnd={};PT.d.p.forEach(function(x){if(x.sport!==sport||x.res)return;_pnd[x.lbl]=(_pnd[x.lbl]||0)+1;if(x.bod)_pnd.BOD=(_pnd.BOD||0)+1;});
 var _hmAny=PT.d.p.some(function(x){return x.sport===sport&&x.lbl==='Hail Mary';});
 if(_hmAny&&!by['Hail Mary'])by['Hail Mary']={w:0,l:0,pS:0};
+if(PT.d.p.some(function(x){return x.sport===sport&&x.lbl==='Mini Hail Mary';})&&!by['Mini Hail Mary'])by['Mini Hail Mary']={w:0,l:0,pS:0};
 Object.keys(_pnd).forEach(function(k){if(!by[k])by[k]={w:0,l:0,pS:0};});
 order.concat(Object.keys(by).filter(function(k){return order.indexOf(k)<0;})).forEach(function(k){var B=by[k];if(!B)return;var m=B.w+B.l,hit=m?B.w/m:0,exp=m?B.pS/m:0;
-h+='<tr style="border-top:1px solid rgba(137,207,240,.06)"><td>'+(k==='BOD'?'\u2B50 Best of the Day':(k==='Hail Mary'?'\uD83D\uDD34 Hail Mary':k))+(_pnd[k]?' <span style="font-size:8px;color:#888">('+_pnd[k]+' pending)</span>':'')+'</td><td style="text-align:center">'+B.w+'-'+B.l+'</td><td style="text-align:center;font-weight:800;color:'+(hit>=exp?'#66bb6a':'#ef5350')+'">'+(m?pct(B.w,m):'-')+'</td><td style="text-align:center;color:#888">'+(m?(exp*100<1&&exp>0?(exp*100).toFixed(2):Math.round(exp*100))+'%':'-')+'</td></tr>';});
+h+='<tr style="border-top:1px solid rgba(137,207,240,.06)"><td>'+(k==='BOD'?'\u2B50 Best of the Day':(k==='Hail Mary'?'\uD83D\uDD34 Hail Mary':(k==='Mini Hail Mary'?'\uD83D\uDFE0 Mini Hail Mary':k)))+(_pnd[k]?' <span style="font-size:8px;color:#888">('+_pnd[k]+' pending)</span>':'')+'</td><td style="text-align:center">'+B.w+'-'+B.l+'</td><td style="text-align:center;font-weight:800;color:'+(hit>=exp?'#66bb6a':'#ef5350')+'">'+(m?pct(B.w,m):'-')+'</td><td style="text-align:center;color:#888">'+(m?(exp*100<1&&exp>0?(exp*100).toFixed(2):Math.round(exp*100))+'%':'-')+'</td></tr>';});
 if(!Object.keys(by).length)h+='<tr><td colspan="4" style="text-align:center;color:#888;padding:6px">No parlays logged yet. Tap Build Same Game Parlays on the Parlays tab.</td></tr>';
-h+='</table><div style="font-size:7px;color:#666;margin-top:2px">Green = hitting at or above the model\'s expected rate. The Hail Mary is tracked on its own and isn\'t counted in the overall record or weekly totals.</div></div>';
+h+='</table><div style="font-size:7px;color:#666;margin-top:2px">Green = hitting at or above the model\'s expected rate. The Hail Mary and Mini Hail Mary are tracked on their own and aren\'t counted in the overall record or weekly totals.</div></div>';
 if(weeks.length){h+='<div class="trk-sec"><div class="trk-sec-title">By Week</div>';
 weeks.slice(-8).reverse().forEach(function(w){var d=new Date(w.wk+'T12:00:00');h+='<div class="trk-row"><span>Week of '+d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+'</span><span><b>'+w.w+'-'+w.l+'</b> <span style="color:#888">('+pct(w.w,w.w+w.l)+')</span></span></div>';});h+='</div>';}
 var rec=PT.d.p.filter(function(x){return x.sport===sport&&x.res;}).slice(-10).reverse();
@@ -6589,7 +6593,7 @@ var h='<div style="padding:8px">';
 
 /* --- Section 1: Player Props by Position --- */
 h+='<div style="font-size:14px;font-weight:900;color:#89CFF0;margin-bottom:4px">🏈 NFL Player Props — Week '+NFL_WEEK+'</div>';
-h+='<div style="font-size:9px;color:#888;margin-bottom:8px">Matchup-adjusted projections | Factors: Defense, Pace, Weather, Share, Division, Injury, Script, Streak</div>';
+h+='<div style="font-size:9px;color:#888;margin-bottom:8px">Big number = projection (\u25B2 above / \u25BC below / \u2022 near his average). Bar = projection, yellow tick = season average, range = typical outcome.</div>';
 
 var propSections=[
 {label:'🎯 QB Props',pos:'QB',cols:['Pass Yds','Pass TDs','Completions','INTs','Rush Yds','Attempts']},
@@ -6606,37 +6610,18 @@ return p.pos===section.pos;
 }).filter(function(p){return p.starter;});
 if(filtered.length===0)return;
 
-h+='<div style="font-size:11px;font-weight:800;color:#ffd54f;margin:12px 0 4px">'+section.label+' (Starters Only)</div>';
-h+='<table style="width:100%;font-size:8px;border-collapse:collapse;color:#e0e0e0">';
-h+='<tr style="color:#89CFF0;font-weight:600;border-bottom:1px solid rgba(137,207,240,.15)">';
-h+='<td style="padding:3px">Player</td><td style="text-align:center">Team</td><td style="text-align:center">vs</td><td style="text-align:center">Matchup</td>';
-section.cols.forEach(function(c){h+='<td style="text-align:center">'+c+'</td>';});
-h+='</tr>';
-
-filtered.slice(0,20).forEach(function(p,i){
-var bg=i%2===0?'rgba(137,207,240,.02)':'transparent';
+h+='<div style="font-size:12px;font-weight:900;color:#ffd54f;margin:14px 0 2px">'+section.label+' <span style="font-size:9px;color:#888;font-weight:600">(starters)</span></div>';
+h+='<div style="background:rgba(137,207,240,.02);border-radius:8px;padding:0 6px">';
+filtered.slice(0,20).forEach(function(p){
 var mClr=p.matchupRating==='SMASH'?'#66bb6a':p.matchupRating==='GOOD'?'#4fc3f7':p.matchupRating==='NEUTRAL'?'#ffd54f':p.matchupRating==='TOUGH'?'#ffa726':'#ef5350';
-h+='<tr style="border-bottom:1px solid rgba(137,207,240,.05);background:'+bg+'">';
-h+='<td style="padding:3px;font-weight:600">'+p.name+' <span style="color:#ffd54f;font-size:7px">★</span></td>';
-h+='<td style="text-align:center">'+p.team+'</td>';
-h+='<td style="text-align:center;color:#888">'+p.opp+'</td>';
-h+='<td style="text-align:center;color:'+mClr+';font-weight:800;font-size:7px">'+p.matchupRating+'</td>';
-
-section.cols.forEach(function(colName){
-var line=null;
-(p.lines||[]).forEach(function(l){if(l.prop===colName)line=l;});
-if(line){
-var diff=line.avg>0?((line.projected/line.avg-1)*100):0;
-var diffStr=diff>=0?'+'+diff.toFixed(0)+'%':diff.toFixed(0)+'%';
-var diffClr=diff>5?'#66bb6a':diff>0?'#4fc3f7':diff>-5?'#ffd54f':'#ef5350';
-h+='<td style="text-align:center"><span style="font-weight:700">'+line.projected.toFixed(1)+'</span>'+(line.sd?'<br><span style="font-size:6px;color:#888">'+Math.max(0,line.projected-line.sd).toFixed(0)+'\u2013'+(line.projected+line.sd).toFixed(0)+'</span>':'')+'<br><span style="font-size:6px;color:'+diffClr+'">'+diffStr+'</span></td>';
-}else{
-h+='<td style="text-align:center;color:#555">—</td>';
-}
+var boxes=[];
+section.cols.forEach(function(colName){var line=(p.lines||[]).find(function(l){return l.prop===colName;});if(!line)return;
+var dec=/TDs|INTs|Receptions|FG Made|XP Made/.test(colName)?1:0;
+boxes.push(plpPropBox({lbl:colName.toUpperCase(),proj:line.projected,avg:line.avg,lo:line.sd?line.projected-line.sd:undefined,hi:line.sd?line.projected+line.sd:undefined,dec:dec}));});
+if(!boxes.length)return;
+h+=plpPropCard(p.name,p.team+' vs '+p.opp,p.matchupRating,mClr,boxes,null);
 });
-h+='</tr>';
-});
-h+='</table>';
+h+='</div>';
 });
 
 /* --- Section 2: Anytime TD Rankings --- */
@@ -7645,6 +7630,30 @@ return{players:result,teamTotal:result.reduce(function(s,p){return s+p.projPts;}
 }
 
 /* Build separated team table HTML */
+
+/* ===== v450: Live-Props-style cards for the Props tab ===== */
+function plpPropBox(o){
+/* o: {lbl, proj, avg, lo, hi, dec, book} */
+var d=(o.dec===undefined)?1:o.dec;
+var diff=o.proj-(o.avg||0),thr=Math.max((o.avg||0)*0.06,d===0?1:0.3);
+var dir=!o.avg||Math.abs(diff)<thr?0:(diff>0?1:-1);
+var clr=dir>0?'#66bb6a':(dir<0?'#ef5350':'#e0e0e0'),ar=dir>0?' \u25B2':(dir<0?' \u25BC':' \u2022');
+var mx=Math.max(o.proj||0,o.avg||0,o.hi||0)*1.1||1;
+var fw=Math.min(100,(o.proj||0)/mx*100),tk=Math.min(100,(o.avg||0)/mx*100);
+var h='<div style="background:rgba(137,207,240,.05);border-radius:6px;padding:5px 6px;min-width:0'+(o.book?';border:1px solid rgba(187,134,252,.35)':'')+'">';
+h+='<div style="display:flex;justify-content:space-between;font-size:8px;color:#888;font-weight:700;letter-spacing:.3px"><span>'+o.lbl+'</span><span>avg '+(o.avg||0).toFixed(d)+'</span></div>';
+h+='<div style="font-size:16px;font-weight:900;color:'+clr+';font-variant-numeric:tabular-nums;line-height:1.25">'+(o.proj||0).toFixed(d)+'<span style="font-size:10px">'+ar+'</span></div>';
+h+='<div style="position:relative;height:4px;background:rgba(255,255,255,.08);border-radius:2px;margin:2px 0"><div style="height:4px;width:'+fw.toFixed(0)+'%;background:'+(dir===0?'#89CFF0':clr)+';border-radius:2px"></div><div title="season average" style="position:absolute;top:-2px;left:'+tk.toFixed(0)+'%;width:2px;height:8px;background:#ffd54f"></div></div>';
+if(o.lo!==undefined&&o.hi!==undefined)h+='<div style="font-size:8px;color:#888">range '+Math.max(0,o.lo).toFixed(0)+'\u2013'+o.hi.toFixed(0)+'</div>';
+if(o.book)h+='<div style="font-size:8px;color:#bb86fc;font-weight:700">'+o.book+'</div>';
+h+='</div>';return h;
+}
+function plpPropCard(name,sub,badge,badgeClr,boxes,cols){
+var h='<div style="padding:7px 0;border-top:1px solid rgba(137,207,240,.08)">';
+h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px"><span style="font-size:12px;font-weight:800;color:#e0e0e0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+name+(sub?' <span style="font-size:9px;color:#888;font-weight:600">'+sub+'</span>':'')+'</span>'+(badge?'<span style="font-size:8px;font-weight:900;color:'+badgeClr+';border:1px solid '+badgeClr+';border-radius:4px;padding:1px 5px;white-space:nowrap">'+badge+'</span>':'')+'</div>';
+h+='<div style="display:grid;grid-template-columns:'+(cols?'repeat('+cols+',1fr)':'repeat(auto-fill,minmax(78px,1fr))')+';gap:5px">'+boxes.join('')+'</div></div>';
+return h;
+}
 function buildTeamTable(data,abbr,isHome,isB2B,injNames,color,bookMap){
 var h='<div style="margin:4px 0">';
 h+='<div style="font-size:11px;font-weight:800;color:'+color+';margin-bottom:2px">'+abbr+(isHome?' \u{1F3E0}':' \u2708\uFE0F')+(isB2B?' <span style="color:#ff9800;font-size:9px">\u26A0 B2B</span>':'');
@@ -7652,47 +7661,22 @@ h+=' <span style="font-size:9px;color:#888;font-weight:400">Proj Total: '+data.t
 if(injNames&&injNames.length>0){
 h+='<div style="font-size:8px;color:#ef5350;margin-bottom:3px">\u{1F6D1} OUT: '+injNames.join(', ')+' (boost redistributed)</div>';
 }
-h+='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table class="plp-nba-pt" style="width:100%;min-width:640px;font-size:9px;border-collapse:collapse;table-layout:fixed">';
-h+='<tr style="color:'+color+';font-weight:600;border-bottom:1px solid #333"><th style="width:22%;text-align:left;padding:2px 4px">Player</th><th style="width:7%;text-align:center">PPG</th><th style="width:9%;text-align:center">Proj</th><th style="width:6%;text-align:center;font-size:8px">\u0394</th><th style="width:7%;text-align:center">RPG</th><th style="width:9%;text-align:center">Proj</th><th style="width:7%;text-align:center">APG</th><th style="width:9%;text-align:center">Proj</th><th style="width:7%;text-align:center">3PM</th><th style="width:9%;text-align:center">Proj</th><th style="width:8%;text-align:center">Matchup</th></tr>';
-data.players.forEach(function(p,i){
-var bg=i%2===0?'rgba(255,255,255,.02)':'transparent';
-var star=p.starter?'<span style="color:#ffd54f;font-size:7px"> \u2605</span>':'';
-var boost=p.boostPct>1?' <span style="color:#66bb6a;font-size:7px">+'+p.boostPct.toFixed(1)+'</span>':'';
-var deltaStr=p.delta>=0?'+'+p.delta.toFixed(1):p.delta.toFixed(1);
-var deltaClr=p.delta>2?'#66bb6a':p.delta>0?'#81d4fa':p.delta>-2?'#ffd54f':p.delta>-4?'#ff9800':'#ef5350';
-h+='<tr style="border-bottom:1px solid #1a1a2e;background:'+bg+'">';
-h+='<td style="padding:2px;text-align:left;font-weight:600">'+p.name+star+boost+'</td>';
-h+='<td style="text-align:center">'+p.ppg.toFixed(1)+'</td>';
-h+='<td style="text-align:center;color:'+p.ptsDirClr+'">'+p.projPts.toFixed(1)+' '+p.ptsDir+(p.ptsLo!==undefined?'<div style="font-size:7px;color:#888">'+p.ptsLo.toFixed(0)+'\u2013'+p.ptsHi.toFixed(0)+(p.projMin?' \u00B7 '+p.projMin.toFixed(0)+' min':'')+'</div>':'')+'</td>';
-h+='<td style="text-align:center;color:'+deltaClr+';font-weight:700;font-size:8px">'+deltaStr+'</td>';
-h+='<td style="text-align:center">'+p.rpg.toFixed(1)+'</td>';
-h+='<td style="text-align:center;color:'+p.rebDirClr+'">'+p.projReb.toFixed(1)+' '+p.rebDir+'</td>';
-h+='<td style="text-align:center">'+p.apg.toFixed(1)+'</td>';
-h+='<td style="text-align:center;color:'+p.astDirClr+'">'+p.projAst.toFixed(1)+' '+p.astDir+'</td>';
-h+='<td style="text-align:center">'+p.tpm.toFixed(1)+'</td>';
-h+='<td style="text-align:center;color:'+p.tpmDirClr+'">'+p.proj3pm.toFixed(1)+' '+p.tpmDir+'</td>';
-h+='<td style="text-align:center;color:'+p.mClr+';font-weight:700;font-size:8px">'+p.matchup+'</td>';
-h+='</tr>';
-/* NEW: compact book line + OVER/UNDER lean vs our projection */
-if(bookMap){
-var bk=bookMap[p.name];
-if(!bk){var _k=Object.keys(bookMap).filter(function(nm){return nm.indexOf(p.name)>=0||p.name.indexOf(nm)>=0;})[0];if(_k)bk=bookMap[_k];}
-if(bk){
-function cell(stat,proj){
-var o=bk[stat];if(!o||o.line===undefined)return '';
-var ou=nbaOverUnder(proj,o.line);
-var clr=ou.lean==='OVER'?'#66bb6a':(ou.lean==='UNDER'?'#ef5350':'#888');
-var lbl=stat==='points'?'PTS':stat==='rebounds'?'REB':'AST';
-return '<span style="margin-right:8px">'+lbl+' '+o.line+' <span style="color:'+clr+';font-weight:800">'+ou.lean+(ou.lean!=='PASS'?' '+(ou.edge>0?'+':'')+ou.edge:'')+'</span> <span style="color:#555;font-size:7px">'+ou.conf+'</span></span>';
-}
-var row=cell('points',p.projPts)+cell('rebounds',p.projReb)+cell('assists',p.projAst);
-if(row){
-h+='<tr style="background:rgba(137,207,240,.03)"><td colspan="11" style="padding:1px 6px 4px;font-size:8px;color:#aaa">📊 Book: '+row+'</td></tr>';
-}
-}
-}
+/* v450: card layout (same look as Live Props) */
+h+='<div style="background:rgba(137,207,240,.02);border-radius:8px;padding:0 6px">';
+data.players.forEach(function(p){
+var bk=null;
+if(bookMap){bk=bookMap[p.name];if(!bk){var _k=Object.keys(bookMap).filter(function(nm){return nm.indexOf(p.name)>=0||p.name.indexOf(nm)>=0;})[0];if(_k)bk=bookMap[_k];}}
+var bl=function(stat,proj){if(!bk||!bk[stat]||bk[stat].line===undefined)return '';var ou=nbaOverUnder(proj,bk[stat].line);return 'Book '+bk[stat].line+' '+ou.lean;};
+var star=p.starter?' <span style="color:#ffd54f;font-size:9px">\u2605</span>':'';
+var sub=(p.projMin?'~'+p.projMin.toFixed(0)+' min':'')+(p.boostPct>1?' \u00B7 <span style="color:#66bb6a">+'+p.boostPct.toFixed(1)+'% inj boost</span>':'');
+var boxes=[
+plpPropBox({lbl:'PTS',proj:p.projPts,avg:p.ppg,lo:p.ptsLo,hi:p.ptsHi,book:bl('points',p.projPts)}),
+plpPropBox({lbl:'REB',proj:p.projReb,avg:p.rpg,book:bl('rebounds',p.projReb)}),
+plpPropBox({lbl:'AST',proj:p.projAst,avg:p.apg,book:bl('assists',p.projAst)}),
+plpPropBox({lbl:'3PM',proj:p.proj3pm,avg:p.tpm})];
+h+=plpPropCard(p.name+star,sub,p.matchup,p.mClr,boxes,4);
 });
-h+='</table></div></div>';
+h+='</div></div>';
 return h;
 }
 
