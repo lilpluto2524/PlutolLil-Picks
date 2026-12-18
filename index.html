@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v455</title>
+<title>PlutoLil Picks v457</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -281,14 +281,19 @@ border-bottom:1px solid rgba(137,207,240,.25);padding-bottom:5px;text-transform:
 .plp-dd>summary::-webkit-details-marker{display:none}
 .plp-dd>summary .plp-dd-arw{display:inline-block;transition:transform .15s}
 .plp-dd[open]>summary .plp-dd-arw{transform:rotate(180deg)}
+
+/* v457 start-up page */
+body.plp-locked .wrap{visibility:hidden}
 </style>
 </head>
 <body>
+<script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v455</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v457</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
+<button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
 <button id="ref-btn">Refresh</button>
 <button id="theme-btn">Light Mode</button>
 <button id="sound-btn">Sound On</button>
@@ -341,7 +346,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v455'; /* shown in the header + browser tab */
+var PLP_VERSION='v457'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -9852,6 +9857,134 @@ b.addEventListener('click',function(){if(pn.style.display==='block'){pn.style.di
 });
 }
 (function(){var _o=window.loadNFLGames;if(typeof _o!=='function')return;window.loadNFLGames=async function(){var r=await _o.apply(this,arguments);try{plpWireNFLLiveStats();}catch(e){}return r;};})();
+
+
+/* ===== v456: SIGN IN / CREATE ACCOUNT (on-device accounts, no server) =====
+   Accounts are saved in this browser only (localStorage 'plp_users'). Passwords are never stored:
+   only a salted SHA-256 hash. The session is kept in 'plp_session'. */
+var PLPAuth={
+users:function(){try{return JSON.parse(localStorage.getItem('plp_users')||'{}');}catch(e){return {};}},
+saveUsers:function(u){localStorage.setItem('plp_users',JSON.stringify(u));},
+current:function(){var s=localStorage.getItem('plp_session')||'';var u=this.users();return s&&u[s.toLowerCase()]?u[s.toLowerCase()].name:null;},
+_hex:function(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2);}).join('');},
+_salt:function(){var a=new Uint8Array(16);(window.crypto||{}).getRandomValues?crypto.getRandomValues(a):a.forEach(function(_,i){a[i]=Math.floor(Math.random()*256);});return this._hex(a.buffer);},
+hash:async function(pw,salt){
+var txt=salt+'|'+pw;
+if(window.crypto&&crypto.subtle&&crypto.subtle.digest){var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt));return 'sha256:'+this._hex(b);}
+var h=5381;for(var i=0;i<txt.length;i++){h=((h<<5)+h+txt.charCodeAt(i))|0;}return 'djb2:'+(h>>>0).toString(16);
+},
+create:async function(name,pw,pw2){
+name=String(name||'').trim();
+if(!/^[A-Za-z0-9_.\-]{3,20}$/.test(name))return 'Username must be 3-20 letters, numbers, _ . or -';
+if(String(pw||'').length<6)return 'Password must be at least 6 characters';
+if(pw!==pw2)return 'Passwords do not match';
+var u=this.users(),k=name.toLowerCase();if(u[k])return 'That username is taken on this device';
+var salt=this._salt();u[k]={name:name,salt:salt,hash:await this.hash(pw,salt),created:new Date().toISOString()};
+this.saveUsers(u);localStorage.setItem('plp_session',k);return null;
+},
+signIn:async function(name,pw){
+var u=this.users(),k=String(name||'').trim().toLowerCase(),r=u[k];
+if(!r)return 'No account with that username on this device';
+if((await this.hash(pw,r.salt))!==r.hash)return 'Wrong password';
+localStorage.setItem('plp_session',k);return null;
+},
+signOut:function(){localStorage.removeItem('plp_session');},
+remove:async function(name,pw){var e=await this.signIn(name,pw);if(e)return e;var u=this.users();delete u[String(name).trim().toLowerCase()];this.saveUsers(u);this.signOut();return null;}
+};
+function plpAcctBtnUpdate(){var b=document.getElementById('plp-acct-btn');if(!b)return;var n=PLPAuth.current();b.textContent=n?'\uD83D\uDC64 '+n:'\uD83D\uDC64 Sign in';}
+function plpAcctModal(mode){
+var old=document.getElementById('plp-acct-ov');if(old)old.remove();
+var me=PLPAuth.current();
+var ov=document.createElement('div');ov.id='plp-acct-ov';
+ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px';
+var inp='width:100%;box-sizing:border-box;padding:9px 10px;margin:4px 0 8px;border-radius:8px;border:1px solid rgba(137,207,240,.25);background:#0d1b2a;color:#e0e0e0;font-size:13px';
+var btn='width:100%;padding:10px;border:none;border-radius:8px;background:#89CFF0;color:#0a0a23;font-weight:900;font-size:13px;cursor:pointer;margin-top:4px';
+var h='<div style="width:100%;max-width:340px;background:linear-gradient(135deg,#0a0a1a,#0d1b2a);border:1px solid rgba(137,207,240,.3);border-radius:14px;padding:18px;font-family:system-ui,-apple-system,sans-serif;color:#e0e0e0">';
+h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-size:15px;font-weight:900;color:#89CFF0">PlutoLil Picks</div><button id="plp-acct-x" style="background:none;border:none;color:#888;font-size:18px;cursor:pointer">\u2715</button></div>';
+if(me){
+var u=PLPAuth.users()[me.toLowerCase()]||{};
+h+='<div style="font-size:13px;margin-bottom:4px">Signed in as <b style="color:#ffd54f">'+me+'</b></div>';
+h+='<div style="font-size:10px;color:#888;margin-bottom:12px">Account created '+(u.created?new Date(u.created).toLocaleDateString():'')+' on this device.</div>';
+h+='<button id="plp-acct-out" style="'+btn+'">Sign out</button>';
+h+='<button id="plp-acct-switch" style="'+btn+';background:rgba(137,207,240,.12);color:#89CFF0">Switch account</button>';
+}else{
+var su=mode!=='create';
+h+='<div style="display:flex;gap:6px;margin-bottom:12px"><button id="plp-tab-in" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(137,207,240,.3);font-weight:800;cursor:pointer;background:'+(su?'#89CFF0':'transparent')+';color:'+(su?'#0a0a23':'#89CFF0')+'">Sign in</button><button id="plp-tab-up" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(137,207,240,.3);font-weight:800;cursor:pointer;background:'+(!su?'#89CFF0':'transparent')+';color:'+(!su?'#0a0a23':'#89CFF0')+'">Create account</button></div>';
+h+='<form id="plp-acct-form" autocomplete="on">';
+h+='<label style="font-size:10px;color:#888">Username</label><input id="plp-u" style="'+inp+'" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20">';
+h+='<label style="font-size:10px;color:#888">Password</label><input id="plp-p" type="password" style="'+inp+'" autocomplete="'+(su?'current-password':'new-password')+'">';
+if(!su)h+='<label style="font-size:10px;color:#888">Confirm password</label><input id="plp-p2" type="password" style="'+inp+'" autocomplete="new-password">';
+h+='<div id="plp-acct-err" style="font-size:11px;color:#ef5350;min-height:14px;margin-bottom:4px"></div>';
+h+='<button type="submit" style="'+btn+'">'+(su?'Sign in':'Create account')+'</button></form>';
+h+='<div style="font-size:9px;color:#666;margin-top:10px;line-height:1.4">Accounts are saved on this device only. There\'s no password reset, so remember it.</div>';
+}
+h+='</div>';
+ov.innerHTML=h;document.body.appendChild(ov);
+var close=function(){ov.remove();};
+ov.addEventListener('click',function(e){if(e.target===ov)close();});
+document.getElementById('plp-acct-x').addEventListener('click',close);
+if(me){
+document.getElementById('plp-acct-out').addEventListener('click',function(){PLPAuth.signOut();plpAcctBtnUpdate();close();plpShowGate('in');});
+document.getElementById('plp-acct-switch').addEventListener('click',function(){PLPAuth.signOut();plpAcctBtnUpdate();close();plpShowGate('in');});
+return;}
+document.getElementById('plp-tab-in').addEventListener('click',function(){plpAcctModal('in');});
+document.getElementById('plp-tab-up').addEventListener('click',function(){plpAcctModal('create');});
+var f=document.getElementById('plp-acct-form');
+setTimeout(function(){var x=document.getElementById('plp-u');if(x)x.focus();},50);
+f.addEventListener('submit',async function(ev){ev.preventDefault();
+var er=document.getElementById('plp-acct-err'),u=document.getElementById('plp-u').value,p=document.getElementById('plp-p').value,p2=document.getElementById('plp-p2');
+er.textContent='';var sb=f.querySelector('button[type=submit]');sb.disabled=true;
+var e=mode==='create'?await PLPAuth.create(u,p,p2?p2.value:''):await PLPAuth.signIn(u,p);
+sb.disabled=false;
+if(e){er.textContent=e;return;}
+plpAcctBtnUpdate();close();
+});
+}
+
+/* ===== v457: START-UP PAGE - must sign in or create an account to use the app ===== */
+function plpShowGate(mode){
+var old=document.getElementById('plp-gate');if(old)old.remove();
+var m=document.getElementById('plp-acct-ov');if(m)m.remove();
+document.body.classList.add('plp-locked');
+mode=mode||(Object.keys(PLPAuth.users()).length?'in':'create');
+var su=mode!=='create';
+var g=document.createElement('div');g.id='plp-gate';
+g.style.cssText='position:fixed;inset:0;z-index:20000;overflow-y:auto;background:radial-gradient(circle at 50% 18%,#14284a 0%,#0a0a1a 62%);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;color:#e0e0e0';
+var inp='width:100%;box-sizing:border-box;padding:11px 12px;margin:4px 0 10px;border-radius:10px;border:1px solid rgba(137,207,240,.25);background:#0d1b2a;color:#e0e0e0;font-size:15px';
+var btn='width:100%;padding:12px;border:none;border-radius:10px;background:#89CFF0;color:#0a0a23;font-weight:900;font-size:15px;cursor:pointer;margin-top:4px';
+var tab=function(on){return 'flex:1;padding:9px;border-radius:9px;border:1px solid rgba(137,207,240,.3);font-weight:800;font-size:13px;cursor:pointer;background:'+(on?'#89CFF0':'transparent')+';color:'+(on?'#0a0a23':'#89CFF0');};
+var h='<div style="width:100%;max-width:360px;text-align:center">';
+h+='<div style="font-size:46px;font-weight:900;color:#89CFF0;letter-spacing:3px;line-height:1">PL<span style="color:#ffd54f">P</span></div>';
+h+='<div style="font-size:24px;font-weight:900;margin-top:6px">PlutoLil Picks</div>';
+h+='<div style="font-size:11px;color:#888;margin:4px 0 18px">NBA \u00B7 NFL \u00B7 MLB picks, props & parlays</div>';
+h+='<div style="background:rgba(13,27,42,.85);border:1px solid rgba(137,207,240,.25);border-radius:16px;padding:18px;text-align:left;box-shadow:0 0 40px rgba(137,207,240,.12)">';
+h+='<div style="display:flex;gap:8px;margin-bottom:14px"><button id="plp-g-in" style="'+tab(su)+'">Sign in</button><button id="plp-g-up" style="'+tab(!su)+'">Create account</button></div>';
+h+='<form id="plp-g-form" autocomplete="on">';
+h+='<label style="font-size:11px;color:#888">Username</label><input id="plp-gu" style="'+inp+'" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20">';
+h+='<label style="font-size:11px;color:#888">Password</label><input id="plp-gp" type="password" style="'+inp+'" autocomplete="'+(su?'current-password':'new-password')+'">';
+if(!su)h+='<label style="font-size:11px;color:#888">Confirm password</label><input id="plp-gp2" type="password" style="'+inp+'" autocomplete="new-password">';
+h+='<div id="plp-gerr" style="font-size:12px;color:#ef5350;min-height:16px;margin-bottom:4px"></div>';
+h+='<button type="submit" style="'+btn+'">'+(su?'Sign in':'Create account')+'</button></form>';
+if(!su)h+='<div style="font-size:10px;color:#888;margin-top:8px">Username: 3\u201320 letters, numbers, _ . or - \u00B7 Password: 6+ characters</div>';
+h+='</div>';
+h+='<div style="font-size:10px;color:#666;margin-top:14px;line-height:1.5">Accounts are saved on this device only. There\'s no password reset. If you forget it, create a new account; your picks and trackers stay on this device.</div>';
+h+='<div style="font-size:9px;color:#444;margin-top:8px">'+(typeof PLP_VERSION!=='undefined'?PLP_VERSION:'')+'</div>';
+h+='</div>';
+g.innerHTML=h;document.body.appendChild(g);
+document.getElementById('plp-g-in').addEventListener('click',function(){plpShowGate('in');});
+document.getElementById('plp-g-up').addEventListener('click',function(){plpShowGate('create');});
+setTimeout(function(){var x=document.getElementById('plp-gu');if(x)x.focus();},60);
+var f=document.getElementById('plp-g-form');
+f.addEventListener('submit',async function(ev){ev.preventDefault();
+var er=document.getElementById('plp-gerr'),u=document.getElementById('plp-gu').value,p=document.getElementById('plp-gp').value,p2=document.getElementById('plp-gp2');
+er.textContent='';var sb=f.querySelector('button[type=submit]');sb.disabled=true;sb.textContent='...';
+var e=mode==='create'?await PLPAuth.create(u,p,p2?p2.value:''):await PLPAuth.signIn(u,p);
+sb.disabled=false;sb.textContent=mode==='create'?'Create account':'Sign in';
+if(e){er.textContent=e;return;}
+g.remove();document.body.classList.remove('plp-locked');plpAcctBtnUpdate();
+});
+}
+(function(){var b=document.getElementById('plp-acct-btn');if(b)b.addEventListener('click',function(){if(PLPAuth.current())plpAcctModal();else plpShowGate();});plpAcctBtnUpdate();if(PLPAuth.current())document.body.classList.remove('plp-locked');else plpShowGate();})();
 
 </script>
 </body>
