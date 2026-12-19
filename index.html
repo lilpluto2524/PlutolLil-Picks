@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v463</title>
+<title>PlutoLil Picks v465</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -297,7 +297,7 @@ body.plp-locked .wrap{visibility:hidden}
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v463</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v465</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -353,7 +353,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v463'; /* shown in the header + browser tab */
+var PLP_VERSION='v465'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -9679,6 +9679,28 @@ async function plpNFLRosterPos(tid){/* v433: id/name -> roster position */var m=
 async function plpNFLRosterOK(tid){var ok={};try{var r=await fetchNFLRoster(tid);['qb','rb','wr','te'].forEach(function(k){(r[k]||[]).forEach(function(p){if(!plpNFLPropOut(p))ok[String(p.name).toLowerCase()]=1;});});}catch(e){}return ok;}
 
 /* ---- NFL Same-Game Parlays ---- */
+
+/* ===== v465: NFL starting QB for parlays = ESPN depth chart QB1 if readable, else whoever started the team's most recent game ===== */
+window._plpQB1=window._plpQB1||{};
+async function plpNFLStartQB(tid,logs,ok){
+if(window._plpQB1[tid]!==undefined)return window._plpQB1[tid];
+var useOk=ok&&Object.keys(ok).length>5,healthy=function(pid){var p=logs[pid];return !useOk||!p||ok[String(p.name).toLowerCase()];};
+var pick=null,src='';
+try{
+var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort();},4000);
+var d=await fetch('https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/'+tid+'/depthcharts',ctl?{signal:ctl.signal}:undefined).then(function(r){return r.json();});
+clearTimeout(tm);
+(d.items||[]).forEach(function(it){var q=it&&it.positions&&it.positions.qb;if(!q||pick)return;
+(q.athletes||[]).slice().sort(function(a,b){return (a.rank||9)-(b.rank||9);}).some(function(a){var ref=a.athlete&&a.athlete.$ref||'',m=ref.match(/athletes\/(\d+)/);if(!m)return false;if(!healthy(m[1]))return false;pick=m[1];src='depth chart';return true;});});
+}catch(e){}
+if(!pick){
+var last=0;Object.keys(logs).forEach(function(pid){(logs[pid].logs||[]).forEach(function(g){var t=new Date(g.date).getTime()||0;if(t>last)last=t;});});
+var best=-1;Object.keys(logs).forEach(function(pid){if(!healthy(pid))return;var lg=logs[pid].logs||[];var g=lg.find(function(x){return (new Date(x.date).getTime()||0)===last;});var a=g?(g.att||0):0;if(a>best&&a>=8){best=a;pick=pid;src='last game';}});
+}
+window._plpQB1[tid]=pick?String(pick):null;
+if(pick)console.log('NFL QB1 team '+tid+': '+((logs[pick]&&logs[pick].name)||pick)+' ('+src+')');
+return window._plpQB1[tid];
+}
 async function generateNFLSGPs(){
 var el=document.getElementById('parlay-builder-results');if(!el)return;
 el.innerHTML='<div class="ld"><div class="spin"></div> Building NFL same-game parlays...</div>';
@@ -9692,9 +9714,10 @@ var g=games[gi];el.innerHTML='<div class="ld"><div class="spin"></div> Building 
 var home=g.pred.hp>=g.pred.ap,ab=home?g.hI.a:g.aI.a,mlP=Math.max(g.pred.hp,g.pred.ap);
 var _cands=async function(tid,_ab){
 var logs=await plpNFLGameLogs(tid),ok=await plpNFLRosterOK(tid),useOk=Object.keys(ok).length>5,_pm=await plpNFLRosterPos(tid);
-var cands=[];
+var cands=[],_qb1=await plpNFLStartQB(tid,logs,ok);
 Object.keys(logs).forEach(function(pid){var p=logs[pid];if(useOk&&!ok[String(p.name).toLowerCase()])return;var lg=p.logs||[];if(lg.length<3)return;
 var _rp=_pm['id'+pid]||_pm[String(p.name).toLowerCase()];if(_rp)p={name:p.name,pos:_rp,logs:p.logs};
+if(p.pos==='QB'&&String(pid)!==String(_qb1))return;/* v465: only the starting QB */
 var L5=lg.slice(-5),best=null;
 Object.keys(NFL_PSTATS).forEach(function(k){var cfg=NFL_PSTATS[k];if(cfg.pos.indexOf(p.pos)<0)return;
 var avg5=L5.reduce(function(t,x){return t+(x[k]||0);},0)/L5.length;if(avg5<(k==='rec'?2:20))return;
@@ -9708,7 +9731,15 @@ var _hC=await _cands(g.hId,g.hI.a),_aC=await _cands(g.aId,g.aI.a);
 _HM.push({g:g,c:[_hC,_aC]});
 var pool=_hC.concat(_aC).sort(function(a,b){return b.p-a.p;});
 /* v435: pick props from BOTH teams; at least 1 from each side, up to 6 legs */
-var _mix=function(pool,n){var sel=[],cnt={},cap=Math.max(2,n-1);pool.forEach(function(c){if(sel.length>=n)return;if((cnt[c.team]||0)>=cap)return;sel.push(c);cnt[c.team]=(cnt[c.team]||0)+1;});return sel;};
+/* v464: even split between both teams - alternate team A / team B by each team's best props (3 props = 2/1, 4 = 2/2, 5 = 3/2) */
+var _mix=function(pool,n){var by={},tm=[];pool.forEach(function(c){if(!by[c.team]){by[c.team]=[];tm.push(c.team);}by[c.team].push(c);});
+tm.sort(function(a,b){return by[b][0].p-by[a][0].p;});
+var sel=[],ix={},cap=Math.ceil(n/2),cnt={};tm.forEach(function(t){ix[t]=0;cnt[t]=0;});
+var turn=0,guard=0;
+while(sel.length<n&&guard<50){guard++;var t=tm[turn%tm.length];turn++;
+if(cnt[t]<cap&&ix[t]<by[t].length){sel.push(by[t][ix[t]++]);cnt[t]++;continue;}
+if(tm.every(function(x){return cnt[x]>=cap||ix[x]>=by[x].length;})){var rest=pool.filter(function(c){return sel.indexOf(c)<0;});while(sel.length<n&&rest.length)sel.push(rest.shift());break;}}
+return sel;};
 var ml={type:'ML',pick:ab+' ML',p:mlP,note:'model win prob',team:ab};
 var _toLeg=function(b){return {type:'Prop',pick:b.name+' ('+b.pos+') '+b.line+'+ '+NFL_PSTATS[b.k].lbl,p:b.p,note:'hit '+b.h5+' of last '+b.n5+' (avg '+b.avg.toFixed(1)+')',pid:b.pid,stat:b.k,line:b.line,team:b.team};};
 var sets=[];
