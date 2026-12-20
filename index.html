@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v473</title>
+<title>PlutoLil Picks v474</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -294,10 +294,31 @@ body.plp-locked .wrap{visibility:hidden}
 </style>
 </head>
 <body>
+<script>
+/* ===== v474: STORAGE SAFETY - phones (Safari) only allow ~5 MB. When it's full, clear rebuildable caches and retry
+   instead of crashing. Trackers, parlay history, accounts and settings are never removed. ===== */
+(function(){try{
+var S=Storage.prototype;if(S._plpSafe)return;S._plpSafe=1;var _set=S.setItem;
+var CACHE=[/^plp_props_cache_/,/^plp_sgp_cache_/,/^plp_nba_odds_/,/^plp_nfl_glogs$/,/^plp_nba_pstats$/];
+var freeOne=function(skip){for(var g=0;g<CACHE.length;g++){var ks=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k!==skip&&CACHE[g].test(k))ks.push(k);}
+if(ks.length){ks.forEach(function(k){localStorage.removeItem(k);});return true;}}return false;};
+S.setItem=function(k,v){try{return _set.call(this,k,v);}catch(e){if(this!==window.localStorage)return;
+for(var t=0;t<CACHE.length;t++){if(!freeOne(k))break;try{_set.call(this,k,v);console.log('Storage was full - cleared cached data to make room');return;}catch(e2){}}
+console.log('Storage full - skipped saving '+k);}};
+/* one-time cleanup: drop old odds cache keys + saved page builds, trim NFL game logs to offensive players */
+if(localStorage.getItem('plp_v474_clean')!=='1'){
+var rm=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&(/^plp_nba_odds_/.test(k)||/^plp_props_cache_/.test(k)||/^plp_sgp_cache_/.test(k)))rm.push(k);}
+rm.forEach(function(k){localStorage.removeItem(k);});
+try{var G=JSON.parse(localStorage.getItem('plp_nfl_glogs')||'null');if(G){Object.keys(G).forEach(function(t){var P=G[t].players||{};Object.keys(P).forEach(function(pid){var gs=P[pid].games||{};
+if(!Object.keys(gs).some(function(x){var g=gs[x];return (g.att||0)+(g.rushAtt||0)+(g.rec||0)+(g.tgts||0)>0;}))delete P[pid];});});localStorage.setItem('plp_nfl_glogs',JSON.stringify(G));}}catch(e){}
+localStorage.setItem('plp_v474_clean','1');
+}
+}catch(e){}})();
+</script>
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v473</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v474</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -353,7 +374,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v473'; /* shown in the header + browser tab */
+var PLP_VERSION='v474'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -1668,7 +1689,7 @@ function _plpPropsSave(sport,el){
 if(el.querySelector('[data-plp-partial]')){_plpPropsBar(el,Date.now(),sport);return;}/* v468: don't keep a partial build */
 var t=el.textContent||'';if(/Error loading props|No NFL games|No NBA games loaded/.test(t.slice(0,200)))return;
 var c={day:_plpPropsDay(),ts:Date.now(),html:el.innerHTML,v:(typeof PLP_VERSION!=='undefined'?PLP_VERSION:'')};/* v455: tag with version */window._plpPropsCache[sport]=c;
-try{if(c.html.length<700000)localStorage.setItem('plp_props_cache_'+sport,JSON.stringify(c));}catch(e){}
+try{if(c.html.length<250000)localStorage.setItem('plp_props_cache_'+sport,JSON.stringify(c));}catch(e){}/* v474: smaller cap */
 _plpPropsBar(el,c.ts,sport);
 }
 function _plpPropsRestore(sport,el){
@@ -9661,7 +9682,10 @@ var NFLGameLogCache={};
 /* v432: NFL game logs saved in localStorage (plp_nfl_glogs); only new games are downloaded */
 var NFLGLStore=(function(){try{return JSON.parse(localStorage.getItem('plp_nfl_glogs')||'{}');}catch(e){return {};}})();
 window._plpNFLPidLogs=window._plpNFLPidLogs||{};
-function _plpSaveNFLGL(){try{localStorage.setItem('plp_nfl_glogs',JSON.stringify(NFLGLStore));}catch(e){console.log('NFL game log save failed (storage full?)',e.message);}}
+function _plpSaveNFLGL(){try{/* v474: only save players with offensive stats (defense/OL aren't used for props) */
+var c={};Object.keys(NFLGLStore).forEach(function(t){var T=NFLGLStore[t],P={};Object.keys(T.players||{}).forEach(function(pid){var p=T.players[pid],gs=p.games||{};
+if(Object.keys(gs).some(function(k){var g=gs[k];return (g.att||0)+(g.rushAtt||0)+(g.rec||0)+(g.tgts||0)>0;}))P[pid]=p;});c[t]={games:T.games,players:P};});
+localStorage.setItem('plp_nfl_glogs',JSON.stringify(c));}catch(e){console.log('NFL game log save failed (storage full?)',e.message);}}
 async function plpNFLGameLogs(teamId){
 if(NFLGameLogCache[teamId])return NFLGameLogCache[teamId];
 var T=NFLGLStore['t'+teamId]||(NFLGLStore['t'+teamId]={games:{},players:{}});
