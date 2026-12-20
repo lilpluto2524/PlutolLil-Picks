@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v474</title>
+<title>PlutoLil Picks v475</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -318,7 +318,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v474</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v475</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -374,7 +374,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v474'; /* shown in the header + browser tab */
+var PLP_VERSION='v475'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -5562,6 +5562,8 @@ break;
 }
 
 NFLRosterCache[teamId]=roster;
+/* v475: remember Questionable players so props and parlays can flag them */
+window._plpNFLQ=window._plpNFLQ||{};['qb','rb','wr','te','k'].forEach(function(k){(roster[k]||[]).forEach(function(p){if(p&&p.name)window._plpNFLQ[String(p.name).toLowerCase()]=(p.status==='questionable');});});
 return roster;
 }catch(e){console.warn('Roster error team '+teamId+':',e);return{qb:[],rb:[],wr:[],te:[],ol:[],dl:[],lb:[],db:[],k:[],p:[],gamesPlayed:0};}
 }
@@ -6409,7 +6411,7 @@ var boxes=(pp.lines||[]).map(function(line){
 var dec=/TDs|INTs|Receptions|FG Made|XP Made/.test(line.prop)?1:0;
 return plpPropBox({lbl:String(line.prop).toUpperCase(),proj:line.projected,avg:line.avg,lo:line.sd?line.projected-line.sd:undefined,hi:line.sd?line.projected+line.sd:undefined,dec:dec});});
 if(!boxes.length)return;
-h+=plpPropCard(p.name+(p.starter?' <span style="color:#ffd54f;font-size:9px">\u2605</span>':''),(p.pos||'')+(pp.gamesPlayed?' \u00B7 '+pp.gamesPlayed+' games':''),pp.matchup,_mC(pp.matchup),boxes,null);
+h+=plpPropCard(p.name+(p.starter?' <span style="color:#ffd54f;font-size:9px">\u2605</span>':'')+(p.status==='questionable'?'<span title="Questionable" style="display:inline-block;margin-left:4px;padding:0 4px;border-radius:3px;background:#ffd54f;color:#0a0a23;font-size:8px;font-weight:900;vertical-align:middle">Q</span>':''),(p.pos||'')+(pp.gamesPlayed?' \u00B7 '+pp.gamesPlayed+' games':''),pp.matchup,_mC(pp.matchup),boxes,null);
 });
 });
 h+='</div>';
@@ -6687,7 +6689,7 @@ if(pk==='qb'&&p!==_topQB)return;
 var td=calcAnytimeTDProb(p,teamRzPct,oppPapg,{passYapg:oppStats.passYapg,rushYapg:oppStats.rushYapg});
 if(td.totalTDs>0||td.touchesPerGame>=3){
 allTDPlayers.push({
-name:p.name,num:p.num,pos:p.pos,team:teamAbbr,opp:oppAbbr,
+name:p.name,q:p.status==='questionable',num:p.num,pos:p.pos,team:teamAbbr,opp:oppAbbr,
 matchup:isHome?(teamAbbr+' vs '+oppAbbr):(teamAbbr+' @ '+oppAbbr),
 starter:p.starter,prob:td.prob,tdRate:td.tdRate,totalTDs:td.totalTDs,
 touches:td.touchesPerGame,gp:td.gamesPlayed,confidence:td.confidence
@@ -6696,13 +6698,13 @@ touches:td.touchesPerGame,gp:td.gamesPlayed,confidence:td.confidence
 
 /* v454: First TD */
 try{var ftd=calcFirstTDProb(p,teamRzPct,oppPapg,{passYapg:oppStats.passYapg,rushYapg:oppStats.rushYapg});
-if(ftd&&(ftd.totalTDs>0||ftd.touchesPerGame>=5))allFirstTD.push({name:p.name,pos:p.pos,team:teamAbbr,opp:oppAbbr,starter:p.starter,prob:ftd.prob,odds:ftd.impliedOdds,tdRate:ftd.tdRate,totalTDs:ftd.totalTDs,touches:ftd.touchesPerGame,gp:ftd.gamesPlayed});}catch(e){}
+if(ftd&&(ftd.totalTDs>0||ftd.touchesPerGame>=5))allFirstTD.push({name:p.name,q:p.status==='questionable',pos:p.pos,team:teamAbbr,opp:oppAbbr,starter:p.starter,prob:ftd.prob,odds:ftd.impliedOdds,tdRate:ftd.tdRate,totalTDs:ftd.totalTDs,touches:ftd.touchesPerGame,gp:ftd.gamesPlayed});}catch(e){}
 
 /* Full Player Props */
 var props=calcPlayerProps(p,teamStats,oppStats);
 if(props.lines&&props.lines.length>0){
 allPropPlayers.push({
-name:p.name,num:p.num,pos:p.pos,team:teamAbbr,opp:oppAbbr,
+name:p.name,q:p.status==='questionable',num:p.num,pos:p.pos,team:teamAbbr,opp:oppAbbr,
 matchup:isHome?(teamAbbr+' vs '+oppAbbr):(teamAbbr+' @ '+oppAbbr),
 starter:p.starter,matchupRating:props.matchup,
 lines:props.lines,factors:props.factors,gp:props.gamesPlayed,
@@ -6742,7 +6744,7 @@ var cardFor=function(p,sec,sub){var boxes=[];
 sec.cols.forEach(function(colName){var line=(p.lines||[]).find(function(l){return l.prop===colName;});if(!line)return;
 var dec=/TDs|INTs|Receptions|FG Made|XP Made/.test(colName)?1:0;
 boxes.push(plpPropBox({lbl:colName.toUpperCase(),proj:line.projected,avg:line.avg,lo:line.sd?line.projected-line.sd:undefined,hi:line.sd?line.projected+line.sd:undefined,dec:dec}));});
-return boxes.length?plpPropCard(p.name,sub,p.matchupRating,mClrOf(p.matchupRating),boxes,null):'';};
+return boxes.length?plpPropCard(p.name+(p.q?'<span title="Questionable" style="display:inline-block;margin-left:4px;padding:0 4px;border-radius:3px;background:#ffd54f;color:#0a0a23;font-size:8px;font-weight:900;vertical-align:middle">Q</span>':''),sub,p.matchupRating,mClrOf(p.matchupRating),boxes,null):'';};
 var wrapCards=function(c){return '<div style="background:rgba(137,207,240,.02);border-radius:8px;padding:0 6px">'+c+'</div>';};
 var slotOf=function(t){try{var o=getNFLSlot(t);return (o&&o.label)||'Other';}catch(e){return 'Other';}};
 var SLOT_ORDER=['TNF','FRI','SAT','Early','Late','SNF','MNF','Other'];
@@ -6792,7 +6794,7 @@ var tdTable=function(list,first,showPos){
 var t='<div style="overflow-x:auto"><table style="width:100%;font-size:9px;border-collapse:collapse;color:#e0e0e0"><tr style="color:#89CFF0;font-weight:600;border-bottom:1px solid rgba(137,207,240,.15)"><td style="padding:3px">#</td><td>Player</td>'+(showPos?'<td style="text-align:center">Pos</td>':'')+'<td style="text-align:center">Team</td><td style="text-align:center">vs</td><td style="text-align:center">'+(first?'1st TD%':'TD%')+'</td>'+(first?'<td style="text-align:center">Odds</td>':'')+'<td style="text-align:center">TD/G</td><td style="text-align:center">TDs</td><td style="text-align:center">TCH/G</td><td style="text-align:center">GP</td>'+(!first&&showPos?'<td style="text-align:center">Conf</td>':'')+'</tr>';
 list.forEach(function(p,i){var pc=first?(p.prob>=0.10?'#66bb6a':p.prob>=0.06?'#ffd54f':p.prob>=0.03?'#ffa726':'#ef5350'):(p.prob>=0.55?'#66bb6a':p.prob>=0.35?'#ffd54f':p.prob>=0.20?'#ffa726':'#ef5350');
 var cc=p.confidence==='HIGH'?'#66bb6a':p.confidence==='MED'?'#ffd54f':'#ef5350';
-t+='<tr style="border-bottom:1px solid rgba(137,207,240,.05);background:'+(i%2===0?'rgba(137,207,240,.02)':'transparent')+'"><td style="padding:3px;color:#888">'+(i+1)+'</td><td style="font-weight:600">'+p.name+(p.starter?'<span style="color:#ffd54f;font-size:7px"> \u2605</span>':'')+'</td>'+(showPos?'<td style="text-align:center">'+p.pos+'</td>':'')+'<td style="text-align:center">'+p.team+'</td><td style="text-align:center;color:#888">'+p.opp+'</td><td style="text-align:center;font-weight:800;color:'+pc+'">'+(p.prob*100).toFixed(1)+'%</td>'+(first?'<td style="text-align:center">'+(p.odds||'')+'</td>':'')+'<td style="text-align:center">'+(p.tdRate||0).toFixed(2)+'</td><td style="text-align:center;color:#89CFF0">'+(p.totalTDs||0)+'</td><td style="text-align:center">'+(p.touches||0).toFixed(1)+'</td><td style="text-align:center">'+(p.gp||0)+'</td>'+(!first&&showPos?'<td style="text-align:center;color:'+cc+';font-weight:700;font-size:7px">'+(p.confidence||'')+'</td>':'')+'</tr>';});
+t+='<tr style="border-bottom:1px solid rgba(137,207,240,.05);background:'+(i%2===0?'rgba(137,207,240,.02)':'transparent')+'"><td style="padding:3px;color:#888">'+(i+1)+'</td><td style="font-weight:600">'+p.name+(p.q?'<span title="Questionable" style="display:inline-block;margin-left:4px;padding:0 4px;border-radius:3px;background:#ffd54f;color:#0a0a23;font-size:8px;font-weight:900;vertical-align:middle">Q</span>':'')+(p.starter?'<span style="color:#ffd54f;font-size:7px"> \u2605</span>':'')+'</td>'+(showPos?'<td style="text-align:center">'+p.pos+'</td>':'')+'<td style="text-align:center">'+p.team+'</td><td style="text-align:center;color:#888">'+p.opp+'</td><td style="text-align:center;font-weight:800;color:'+pc+'">'+(p.prob*100).toFixed(1)+'%</td>'+(first?'<td style="text-align:center">'+(p.odds||'')+'</td>':'')+'<td style="text-align:center">'+(p.tdRate||0).toFixed(2)+'</td><td style="text-align:center;color:#89CFF0">'+(p.totalTDs||0)+'</td><td style="text-align:center">'+(p.touches||0).toFixed(1)+'</td><td style="text-align:center">'+(p.gp||0)+'</td>'+(!first&&showPos?'<td style="text-align:center;color:'+cc+';font-weight:700;font-size:7px">'+(p.confidence||'')+'</td>':'')+'</tr>';});
 return t+'</table></div>';};
 var tdPos=[['🎯 QB',['QB']],['🏃 RB',['RB','FB']],['🖐️ WR',['WR']],['🤲 TE',['TE']]];
 var tdBlock=function(list,first,topN,label){
@@ -9793,7 +9795,7 @@ if(cnt[t]<cap&&ix[t]<by[t].length){sel.push(by[t][ix[t]++]);cnt[t]++;continue;}
 if(tm.every(function(x){return cnt[x]>=cap||ix[x]>=by[x].length;})){var rest=pool.filter(function(c){return sel.indexOf(c)<0;});while(sel.length<n&&rest.length)sel.push(rest.shift());break;}}
 return sel;};
 var ml={type:'ML',pick:ab+' ML',p:mlP,note:'model win prob',team:ab};
-var _toLeg=function(b){return {type:'Prop',pick:b.name+' ('+b.pos+') '+b.line+'+ '+NFL_PSTATS[b.k].lbl,p:b.p,note:'hit '+b.h5+' of last '+b.n5+' (avg '+b.avg.toFixed(1)+')',pid:b.pid,stat:b.k,line:b.line,team:b.team};};
+var _toLeg=function(b){return {type:'Prop',pick:b.name+((window._plpNFLQ||{})[String(b.name).toLowerCase()]?' (Q)':'')+' ('+b.pos+') '+b.line+'+ '+NFL_PSTATS[b.k].lbl,p:b.p,note:'hit '+b.h5+' of last '+b.n5+' (avg '+b.avg.toFixed(1)+')',pid:b.pid,stat:b.k,line:b.line,team:b.team};};
 var sets=[];
 var _add=function(lbl,legs,ord){if(legs.length>=3)sets.push({lbl:lbl,legs:legs,ord:ord});};
 /* v436: Balanced (4), Big (6), Alternate (4, different players), Props Only (4, no ML) */
@@ -9815,7 +9817,7 @@ var pr=Math.min(0.75,0.6*((h5+0.5)/(L5.length+1))+0.4*((hs+0.5)/(lg.length+1)));
 c.push({pid:pid,name:p.name,pos:pos==='FB'?'RB':pos,p:pr,h5:h5,n5:L5.length,hs:hs,n:lg.length,team:_ab});});
 c.sort(function(x,y){return y.p-x.p;});return c;};
 var _tdH=await _tdC(g.hId,g.hI.a),_tdA=await _tdC(g.aId,g.aI.a);
-if(_tdH.length&&_tdA.length){var _tdl=function(b){return {type:'Prop',pick:b.name+' ('+b.pos+') Anytime TD',p:b.p,note:'TD in '+b.h5+' of last '+b.n5+' \u00B7 '+b.hs+' of '+b.n+' this season',pid:b.pid,stat:'td',line:1,team:b.team};};
+if(_tdH.length&&_tdA.length){var _tdl=function(b){return {type:'Prop',pick:b.name+((window._plpNFLQ||{})[String(b.name).toLowerCase()]?' (Q)':'')+' ('+b.pos+') Anytime TD',p:b.p,note:'TD in '+b.h5+' of last '+b.n5+' \u00B7 '+b.hs+' of '+b.n+' this season',pid:b.pid,stat:'td',line:1,team:b.team};};
 _add('TD Parlay',[ml,_tdl(_tdA[0]),_tdl(_tdH[0])],5);}
 sets.forEach(function(x){var pr=x.legs.reduce(function(m,l){return m*l.p;},1);out.push({g:g,gi:gi,ab:ab,legs:x.legs,p:pr,odds:fmtA(pr),lbl:x.lbl,ord:x.ord});});
 }
