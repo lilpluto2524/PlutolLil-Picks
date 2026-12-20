@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v466</title>
+<title>PlutoLil Picks v467</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -297,7 +297,7 @@ body.plp-locked .wrap{visibility:hidden}
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v466</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v467</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -353,7 +353,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v466'; /* shown in the header + browser tab */
+var PLP_VERSION='v467'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -620,7 +620,9 @@ this.save();
 },
 score:function(gpk,hSc,aSc){
 var e=this.d.p.find(function(x){return x.g===gpk;});
-if(!e||e.w!==null)return false;
+if(!e)return false;
+/* v467: if ML was already graded elsewhere, still grade spread + O/U that are missing */
+if(e.w!==null&&e.w!==undefined){if(e.bl&&((e.bl.spread!=null&&e.bl.spW===undefined)||(e.bl.ouLine!=null&&e.bl.ouW===undefined))){var _w=e.w;e.w=null;this.score(gpk,hSc,aSc);if(e.w===null)e.w=_w;return false;}return false;}
 e.hSc=hSc;e.aSc=aSc;
 var winner=hSc>aSc?e.hT:e.aT;
 e.w=(e.pk===winner);
@@ -4246,7 +4248,7 @@ Trk.score(gpk,hSc,aSc,inn1h,inn1a);
 if(true){
 fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard')
 .then(function(r){return r.json();})
-.then(function(d){
+.then(function(d){var _nflCh=false;
 (d.events||[]).forEach(function(ev){
 var comp=ev.competitions&&ev.competitions[0];
 if(!comp)return;
@@ -4259,17 +4261,11 @@ if(c.homeAway==='home')hSc=parseInt(c.score)||0;
 if(c.homeAway==='away')aSc=parseInt(c.score)||0;
 });
 /* Score the pick */
-nflTrk.d.p.forEach(function(e){
-if(e.g===gpk&&e.w===null){
-e.hSc=hSc;
-e.aSc=aSc;
-/* ML win: did the picked team win? */
-var pickIsHome=(e.pk===e.hT);
-e.w=pickIsHome?(hSc>aSc):(aSc>hSc);
-}
-});
+/* v467: full grade (ML + spread + O/U) in one step */
+nflTrk.d.p.forEach(function(e){if(e.g===gpk&&(e.w===null||(e.bl&&(e.bl.ouW===undefined||e.bl.spW===undefined)))){var was=JSON.stringify([e.w,e.bl&&e.bl.spW,e.bl&&e.bl.ouW]);nflTrk.score(gpk,hSc,aSc);if(JSON.stringify([e.w,e.bl&&e.bl.spW,e.bl&&e.bl.ouW])!==was)_nflCh=true;}});
 });
 nflTrk.save();
+if(_nflCh&&SPORT==='nfl'&&typeof window.loadNFLGames==='function'){try{window.loadNFLGames();}catch(x){}}
 }).catch(function(){});
 }
 if(true){
@@ -10407,6 +10403,25 @@ document.getElementById('plp-slate-btn').addEventListener('click',function(){plp
 var el=document.getElementById('tp-gm');
 if(el&&window.MutationObserver){var t=null;new MutationObserver(function(){clearTimeout(t);t=setTimeout(addSlate,150);}).observe(el,{childList:true});}
 setTimeout(addSlate,1500);
+})();
+
+
+/* ===== v467: NFL O/U + spread grade right after games end ===== */
+(function(){
+try{if(typeof nflTrk!=='undefined'&&nflTrk.d&&nflTrk.d.p){var n=0;nflTrk.d.p.forEach(function(e){if(e.w!==null&&e.w!==undefined&&e.hSc!=null&&e.aSc!=null&&e.bl&&(e.bl.ouW===undefined||e.bl.spW===undefined)){nflTrk.score(e.g,e.hSc,e.aSc);n++;}});if(n){nflTrk.save();console.log('NFL: filled in spread/O-U grades for '+n+' games');}}}catch(e){}
+var busy=false;
+setInterval(function(){
+if(busy||SPORT!=='nfl')return;var gc=window._plpNFLCache||[];
+if(!gc.some(function(g){return g.pg&&g.pg.status==='live';}))return;
+busy=true;
+fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard').then(function(r){return r.json();}).then(function(d){var ch=false;
+(d.events||[]).forEach(function(ev){var c=ev.competitions&&ev.competitions[0];if(!c||!c.status||!c.status.type||!c.status.type.completed)return;
+var hS=0,aS=0;(c.competitors||[]).forEach(function(t){if(t.homeAway==='home')hS=parseInt(t.score)||0;else aS=parseInt(t.score)||0;});
+var gpk='nfl_'+ev.id,e=nflTrk.d.p.find(function(x){return x.g===gpk;});
+if(e&&(e.w===null||(e.bl&&(e.bl.ouW===undefined||e.bl.spW===undefined)))){nflTrk.score(gpk,hS,aS);ch=true;}});
+if(ch){nflTrk.save();console.log('NFL: graded games that just ended');try{window.loadNFLGames();}catch(x){}}
+}).catch(function(){}).then(function(){busy=false;});
+},90000);
 })();
 
 </script>
