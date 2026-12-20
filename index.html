@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v470</title>
+<title>PlutoLil Picks v471</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -297,7 +297,7 @@ body.plp-locked .wrap{visibility:hidden}
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v470</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v471</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -353,7 +353,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v470'; /* shown in the header + browser tab */
+var PLP_VERSION='v471'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -2926,8 +2926,15 @@ var _pr=document.getElementById('pm-reset');if(_pr)_pr.addEventListener('click',
 
 function plpWeekKey(d){var x=new Date(d);var day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);x.setHours(0,0,0,0);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');}
 function _plpNAb(a){a=String(a||'').toUpperCase();return a==='WAS'?'WSH':a;}
-function plpPTLogHM(H,sport){if(!H)return;var day=String(H.date).slice(0,10),id='hm_'+sport+'_'+(H.mini?'mini_':'')+day,_lb=H.mini?'Mini Hail Mary':'Hail Mary';
-if(PT.d.p.some(function(x){return x.id===id;}))return;
+
+/* v471: match a parlay's legs to the tracker's graded legs by the pick itself (not by position) */
+function _plpMatchLegs(e,legs){var out=[],n=0;if(!e||!e.legs)return {r:legs.map(function(){return null;}),all:false};var used={};
+legs.forEach(function(l){var j=-1;e.legs.some(function(x,k){if(used[k])return false;if(x.k===l.pick&&(!x.g||!l.g||x.g===l.g)){j=k;return true;}return false;});
+if(j<0){out.push(null);return;}used[j]=1;n++;out.push(e.legs[j].r||null);});
+return {r:out,all:n===legs.length&&n===e.legs.length};}
+function plpPTLogHM(H,sport){if(!H)return;var _dn=new Date(),day=_dn.getFullYear()+'-'+String(_dn.getMonth()+1).padStart(2,'0')+'-'+String(_dn.getDate()).padStart(2,'0'),id='hm_'+sport+'_'+(H.mini?'mini_':'')+day,_lb=H.mini?'Mini Hail Mary':'Hail Mary';H.ptId=id;/* v471: one Hail Mary per BUILD day */
+var _ex=PT.d.p.find(function(x){return x.id===id;});
+if(_ex){if(!_ex.res&&!(_ex.legs||[]).some(function(l){return l.r;})){_ex.legs=H.legs.map(function(l){return {t:'Prop',k:l.pick,p:+(l.p||0).toFixed(3),pid:l.pid||'',s:l.stat||'',ln:l.line||0,tm:l.team||'',g:l.g,r:null};});_ex.prob=+H.p.toFixed(6);_ex.odds=H.odds;_ex.m=H.games+'-game slate';_ex.date=H.date;PT.save();}return;}
 PT.d.p.push({id:id,sport:sport,gpk:id,m:H.games+'-game slate',lbl:_lb,bod:false,prob:+H.p.toFixed(6),odds:H.odds,date:H.date,ts:Date.now(),res:null,
 legs:H.legs.map(function(l){return {t:'Prop',k:l.pick,p:+(l.p||0).toFixed(3),pid:l.pid||'',s:l.stat||'',ln:l.line||0,tm:l.team||'',g:l.g,r:null};})});
 PT.save();console.log('PARLAY TRACKER: logged '+sport.toUpperCase()+' '+_lb+' ('+H.legs.length+' legs)');}
@@ -2937,7 +2944,7 @@ var top=out.map(function(sp,i){return {i:i,p:sp.p};}).sort(function(a,b){return 
 var have={};PT.d.p.forEach(function(x){have[x.id]=1;});var n=0;
 out.forEach(function(sp,i){
 var st=sp.g&&sp.g.pg&&sp.g.pg.status;if(st==='live'||st==='final')return;
-var id=sp.g.gpk+'|'+(sp.lbl||sp.legs.length);if(have[id])return;
+var id=sp.g.gpk+'|'+(sp.lbl||sp.legs.length);if(have[id]){var _x=PT.d.p.find(function(z){return z.id===id;});if(_x&&!_x.res&&!(_x.legs||[]).some(function(l){return l.r;})){_x.legs=sp.legs.map(function(l){return {t:l.type,k:l.pick,p:+(l.p||0).toFixed(3),pid:l.pid||'',s:l.stat||'',ln:l.line||0,tm:l.team||'',r:null};});_x.prob=+sp.p.toFixed(4);_x.odds=sp.odds;n++;}return;}/* v471 */
 PT.d.p.push({id:id,sport:sport,gpk:sp.g.gpk,m:sp.g.aI.a+' @ '+sp.g.hI.a,lbl:sp.lbl||(sp.legs.length+'-leg'),bod:top.indexOf(i)>-1,prob:+sp.p.toFixed(4),odds:sp.odds,date:(sp.g.pg&&sp.g.pg.date)||new Date().toISOString(),ts:Date.now(),res:null,
 legs:sp.legs.map(function(l){return {t:l.type,k:l.pick,p:+(l.p||0).toFixed(3),pid:l.pid||'',s:l.stat||'',ln:l.line||0,tm:l.team||'',r:null};})});
 n++;});
@@ -10135,12 +10142,12 @@ ov.style.cssText='position:fixed;inset:0;z-index:15000;background:rgba(0,0,0,.85
 ov.innerHTML='<div class="ld"><div class="spin"></div> Making your card...</div>';document.body.appendChild(ov);
 ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
 var id,lbl,m,date;
-if(isHM){lbl=sp.mini?'Mini Hail Mary':'Hail Mary';id='hm_'+sport+'_'+(sp.mini?'mini_':'')+String(sp.date).slice(0,10);m=sp.games+'-game slate \u00B7 '+(sp.teams||'')+' teams';date=sp.date;}
+if(isHM){lbl=sp.mini?'Mini Hail Mary':'Hail Mary';id=sp.ptId||('hm_'+sport+'_'+(sp.mini?'mini_':'')+String(sp.date).slice(0,10));m=sp.games+'-game slate \u00B7 '+(sp.teams||'')+' teams';date=sp.date;}
 else{lbl=sp.lbl||'';id=sp.g.gpk+'|'+(sp.lbl||sp.legs.length);m=sp.m||((sp.g&&sp.g.aI&&sp.g.hI)?sp.g.aI.a+' @ '+sp.g.hI.a:'');date=sp.date||(sp.g&&sp.g.pg&&sp.g.pg.date)||'';}
 var find=function(){return (typeof PT!=='undefined'&&PT.d&&PT.d.p)?PT.d.p.find(function(x){return x.id===id;}):null;};
 var e=find();
 if(e&&!e.res&&typeof plpGradeParlays==='function'){try{await Promise.race([plpGradeParlays(true),new Promise(function(r){setTimeout(r,5000);})]);}catch(x){}e=find();}
-var legs=sp.legs.map(function(l,i){var r=e&&e.legs&&e.legs[i]?(e.legs[i].r||null):null;return {pick:l.pick,p:l.p,team:l.team,type:l.type,m:l.m,r:r};});
+var _mt=_plpMatchLegs(e,sp.legs);if(e&&!_mt.all)e=null;var legs=sp.legs.map(function(l,i){return {pick:l.pick,p:l.p,team:l.team,type:l.type,m:l.m,r:_mt.r[i]};});
 var stamp=null;
 if(e&&e.res==='W')stamp=['HIT \u2713','#66bb6a'];
 else if((e&&e.res==='L')||legs.some(function(l){return l.r==='L';}))stamp=['MISS','#ef5350'];
@@ -10231,7 +10238,7 @@ ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
 var PTp=function(){return (typeof PT!=='undefined'&&PT.d&&PT.d.p)?PT.d.p:[];};
 if(PTp().some(function(x){return !x.res;})&&typeof plpGradeParlays==='function'){try{await Promise.race([plpGradeParlays(true),new Promise(function(r){setTimeout(r,5000);})]);}catch(x){}}
 var items=top.map(function(t){var sp=t.sp,id=sp.g.gpk+'|'+(sp.lbl||sp.legs.length),e=PTp().find(function(x){return x.id===id;});
-var legs=sp.legs.map(function(l,i){return {pick:l.pick,p:l.p,team:l.team,type:l.type,r:e&&e.legs&&e.legs[i]?(e.legs[i].r||null):null};});
+var _mt=_plpMatchLegs(e,sp.legs);if(e&&!_mt.all)e=null;var legs=sp.legs.map(function(l,i){return {pick:l.pick,p:l.p,team:l.team,type:l.type,r:_mt.r[i]};});
 var stamp=null;if(e&&e.res==='W')stamp=['HIT \u2713','#66bb6a'];else if((e&&e.res==='L')||legs.some(function(l){return l.r==='L';}))stamp=['MISS','#ef5350'];else if(e&&e.res==='V')stamp=['VOID','#888888'];
 return {m:sp.m||((sp.g&&sp.g.aI&&sp.g.hI)?sp.g.aI.a+' @ '+sp.g.hI.a:''),lbl:sp.lbl||'',legs:legs,p:sp.p,odds:sp.odds,stamp:stamp,date:sp.date||(sp.g&&sp.g.pg&&sp.g.pg.date)||''};});
 var dl='';try{dl=new Date((items[0]&&items[0].date)||Date.now()).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});}catch(x){}
@@ -10474,7 +10481,7 @@ var PTp=function(){return (typeof PT!=='undefined'&&PT.d&&PT.d.p)?PT.d.p:[];};
 if(PTp().some(function(x){return !x.res;})&&typeof plpGradeParlays==='function'){try{await Promise.race([plpGradeParlays(true),new Promise(function(r){setTimeout(r,5000);})]);}catch(x){}}
 var m=list[0].m||((list[0].g&&list[0].g.aI&&list[0].g.hI)?list[0].g.aI.a+' @ '+list[0].g.hI.a:'');
 var items=list.map(function(sp){var id=sp.g.gpk+'|'+(sp.lbl||sp.legs.length),e=PTp().find(function(x){return x.id===id;});
-var legs=sp.legs.map(function(l,i){return {pick:l.pick,p:l.p,team:l.team,type:l.type,r:e&&e.legs&&e.legs[i]?(e.legs[i].r||null):null};});
+var _mt=_plpMatchLegs(e,sp.legs);if(e&&!_mt.all)e=null;var legs=sp.legs.map(function(l,i){return {pick:l.pick,p:l.p,team:l.team,type:l.type,r:_mt.r[i]};});
 var stamp=null;if(e&&e.res==='W')stamp=['HIT \u2713','#66bb6a'];else if((e&&e.res==='L')||legs.some(function(l){return l.r==='L';}))stamp=['MISS','#ef5350'];else if(e&&e.res==='V')stamp=['VOID','#888888'];
 return {m:String(sp.lbl||'Parlay').toUpperCase(),lbl:'',legs:legs,p:sp.p,odds:sp.odds,stamp:stamp,date:sp.date||(sp.g&&sp.g.pg&&sp.g.pg.date)||''};});
 var dl='';try{dl=new Date((items[0]&&items[0].date)||Date.now()).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});}catch(x){}
