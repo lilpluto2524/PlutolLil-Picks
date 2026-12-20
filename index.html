@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v471</title>
+<title>PlutoLil Picks v472</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -297,7 +297,7 @@ body.plp-locked .wrap{visibility:hidden}
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v471</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v472</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -353,7 +353,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v471'; /* shown in the header + browser tab */
+var PLP_VERSION='v472'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -2783,7 +2783,7 @@ h+='</div>';
 });
 if(_cur!==null)h+='</div></details>';
 el.innerHTML=h;
-try{plpSaveSGPBuild('nba',el);}catch(e){}
+try{plpSaveSGPBuild('nba',el);}catch(e){}try{plpSGPSummary('nba',el,Date.now());}catch(e){}
 el.querySelectorAll('.plp-hm-save').forEach(function(b){b.addEventListener('click',function(){var sp=this.getAttribute('data-sp'),H=window._plpHM&&window._plpHM[sp];if(!H)return;
 PM.addParlay(H.legs.map(function(l){return {type:'Prop',pick:l.pick,odds:'',gpk:l.g,team:l.team||'',pid:l.pid||'',stat:l.stat||'',line:l.line||0,sport:sp};}),0,H.odds,0,sp.toUpperCase()+' HAIL MARY');this.textContent='Saved \u2713';this.disabled=true;});});
 el.querySelectorAll('.plp-sgp-save').forEach(function(b){b.addEventListener('click',function(){
@@ -3107,9 +3107,10 @@ if(!c||c.day!==_plpToday()||!c.html||c.v!==(typeof PLP_VERSION!=='undefined'?PLP
 if(sport==='nba')window._plpSGP=c.out||[];else window._plpNFLSGP=c.out||[];
 window._plpHM=window._plpHM||{};window._plpHM[sport]=c.hm||null;
 var t=new Date(c.ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-el.innerHTML='<div style="font-size:9px;color:#888;text-align:center;margin-bottom:6px">Showing today\'s build from <b style="color:#e0e0e0">'+t+'</b>. Tap Rebuild for fresh lines and injuries.</div>'+c.html;
+el.innerHTML=c.html;/* v472: built time now shows in the summary bar */
 el.querySelectorAll('.plp-sgp-save,.plp-nsgp-save,.plp-hm-save').forEach(function(b){b.textContent='Save';b.disabled=false;});
 plpBindSGPSave(el,sport);
+try{plpSGPSummary(sport,el,c.ts);}catch(e){}
 if(btn)btn.textContent=(sport==='nba'?'\uD83C\uDFC0':'\uD83C\uDFC8')+' Rebuild Same Game Parlays';
 return true;
 }
@@ -9826,7 +9827,7 @@ h+='<div style="display:flex;justify-content:space-between;align-items:center;pa
 h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid rgba(137,207,240,.15)"><div><span style="font-size:9px;color:#888">Chance all hit: </span><span style="font-size:13px;font-weight:900;color:'+cc+'">'+(sp.p*100).toFixed(1)+'%</span><span style="font-size:11px;color:#e0e0e0;font-weight:700;margin-left:6px">'+sp.odds+'</span></div><span style="white-space:nowrap"><button class="xb plp-share-btn" data-sp="nfl" data-i="'+idx+'" style="margin-right:4px">\uD83D\uDCE4 Share</button><button class="xb plp-nsgp-save" data-i="'+idx+'">Save</button></span></div></div>';});
 if(_cur!==null)h+='</div></details>';
 el.innerHTML=h;
-try{plpSaveSGPBuild('nfl',el);}catch(e){}
+try{plpSaveSGPBuild('nfl',el);}catch(e){}try{plpSGPSummary('nfl',el,Date.now());}catch(e){}
 el.querySelectorAll('.plp-hm-save').forEach(function(b){b.addEventListener('click',function(){var sp=this.getAttribute('data-sp'),H=window._plpHM&&window._plpHM[sp];if(!H)return;
 PM.addParlay(H.legs.map(function(l){return {type:'Prop',pick:l.pick,odds:'',gpk:l.g,team:l.team||'',pid:l.pid||'',stat:l.stat||'',line:l.line||0,sport:sp};}),0,H.odds,0,sp.toUpperCase()+' HAIL MARY');this.textContent='Saved \u2713';this.disabled=true;});});
 el.querySelectorAll('.plp-nsgp-save').forEach(function(b){b.addEventListener('click',function(){var sp=window._plpNFLSGP[parseInt(this.getAttribute('data-i'))];if(!sp)return;
@@ -10491,6 +10492,52 @@ var done=items.filter(function(i){return i.stamp;}).length;
 ov.remove();
 plpShowShareImage(cv,'plutolil-'+sport+'-'+m.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-parlays.png',done?done+' of '+items.length+' parlays graded so far.':'Results show on the card after the game is graded.','PlutoLil Picks - '+m);
 }
+
+
+/* ===== v472: PARLAYS SUMMARY BAR (header + Rebuild, slate counts, best chance, today's results) ===== */
+window._plpSGPTs=window._plpSGPTs||{};
+function _plpSGPGames(sport){
+var list=sport==='nba'?((window._plpNBAGamesForDigest&&window._plpNBAGamesForDigest.length)?window._plpNBAGamesForDigest:((typeof nbaBestBets!=='undefined'&&nbaBestBets)||[])):(window._plpNFLCache||[]);
+var m={};(list||[]).forEach(function(g){if(g&&g.gpk)m[g.gpk]=g;});return m;}
+function _plpSGPResults(sport){
+if(typeof PT==='undefined'||!PT.d||!PT.d.p)return '';
+var td=_plpDayKey(Date.now()),hit=0,lost=0,pend=0;
+PT.d.p.forEach(function(x){if(x.sport!==sport||x.lbl==='Hail Mary'||x.lbl==='Mini Hail Mary')return;
+if(_plpDayKey(x.date)!==td&&_plpDayKey(x.ts||0)!==td)return;
+if(x.res==='W')hit++;else if(x.res==='L'||(x.legs||[]).some(function(l){return l.r==='L';}))lost++;else if(x.res!=='V')pend++;});
+return '<span style="color:#888">Today:</span> <span style="color:#66bb6a;font-weight:800">\u2713 '+hit+' hit</span> \u00B7 <span style="color:#ef5350;font-weight:800">\u2717 '+lost+' lost</span> \u00B7 <span style="color:#ffd54f;font-weight:800">\u23F3 '+pend+' pending</span>';}
+function plpSGPSummary(sport,el,ts){
+if(!el)return;var old=el.querySelector('#plp-sgp-sum');if(old)old.remove();
+var out=(sport==='nba'?window._plpSGP:window._plpNFLSGP)||[];if(!out.length)return;
+if(ts)window._plpSGPTs[sport]=ts;ts=window._plpSGPTs[sport]||Date.now();
+var gm=_plpSGPGames(sport),games={},live=0,fin=0;
+out.forEach(function(sp){var k=sp&&sp.g&&sp.g.gpk;if(k)games[k]=1;});
+Object.keys(games).forEach(function(k){var g=gm[k],st=g&&g.pg&&g.pg.status;if(st==='live')live++;else if(st==='final')fin++;});
+var hm=window._plpHM&&window._plpHM[sport];
+var best=out.slice().sort(function(a,b){return (b.p||0)-(a.p||0);})[0];
+var bm=best?(best.m||((best.g&&best.g.aI&&best.g.hI)?best.g.aI.a+' @ '+best.g.hI.a:'')):'';
+if(!bm&&best&&gm[best.g.gpk]){var bg=gm[best.g.gpk];bm=bg.aI.a+' @ '+bg.hI.a;}
+var dl;try{dl=sport==='nfl'?'Week '+NFL_WEEK:(typeof nbaViewDate!=='undefined'?nbaViewDate:new Date()).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});}catch(e){dl='';}
+var tm='';try{tm=new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});}catch(e){}
+var bp=best?(best.p||0)*100:0,bc=bp>=35?'#66bb6a':(bp>=22?'#ffd54f':'#ffa726');
+var h='<div id="plp-sgp-sum" style="margin:0 0 10px;padding:10px 12px;border:1px solid rgba(137,207,240,.28);border-radius:12px;background:rgba(137,207,240,.06);font-size:11px;line-height:1.75;color:#e0e0e0">';
+h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:13px;font-weight:900;color:#89CFF0">'+(sport==='nba'?'\uD83C\uDFC0 NBA':'\uD83C\uDFC8 NFL')+(dl?' \u00B7 '+dl:'')+'</span><span style="white-space:nowrap"><span style="color:#888;font-size:10px">Built '+tm+'</span> <button class="xb" id="plp-sum-rb">\u21BB Rebuild</button></span></div>';
+h+='<div>'+Object.keys(games).length+' games \u00B7 '+out.length+' parlays'+(hm?' + '+(hm.mini?'Mini ':'')+'Hail Mary':'')+(live?' \u00B7 <span style="color:#ef5350;font-weight:800">\uD83D\uDD34 '+live+' live</span>':'')+(fin?' \u00B7 <span style="color:#888">'+fin+' final</span>':'')+'</div>';
+if(best)h+='<div>\u2B50 Best chance: <b style="color:'+bc+'">'+(bp<1?bp.toFixed(2):bp.toFixed(1))+'%</b> \u00B7 <a href="#" id="plp-sum-best" style="color:#89CFF0;font-weight:800;text-decoration:underline">'+bm+' '+(best.lbl||'')+'</a></div>';
+h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span id="plp-sum-res">'+_plpSGPResults(sport)+'</span><a href="#" id="plp-sum-trk" style="color:#bb86fc;font-weight:800;white-space:nowrap">\u203A Tracker</a></div>';
+h+='</div>';
+el.insertAdjacentHTML('afterbegin',h);
+var rb=document.getElementById('plp-sum-rb');if(rb)rb.addEventListener('click',function(){var b=document.getElementById('build-parlays-btn');if(b&&!b.disabled)b.click();});
+var be=document.getElementById('plp-sum-best');if(be&&best)be.addEventListener('click',function(ev){ev.preventDefault();var t=el.querySelector('button.plp-share-btn[data-game="'+best.g.gpk+'"]'),d=t&&t.closest('details');if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'});}});
+var tk=document.getElementById('plp-sum-trk');if(tk)tk.addEventListener('click',function(ev){ev.preventDefault();var t=document.querySelector('.tab[data-t="pt"]');if(t)t.click();});
+}
+if(!window._plpSumTimer)window._plpSumTimer=setInterval(async function(){
+if(!document.getElementById('plp-sgp-sum')||!document.querySelector('.tab.on[data-t="py"]'))return;
+var sp=SPORT==='nba'?'nba':(SPORT==='nfl'?'nfl':null);if(!sp)return;
+var gm=_plpSGPGames(sp);
+if(Object.keys(gm).some(function(k){return gm[k].pg&&gm[k].pg.status==='live';})&&typeof plpGradeParlays==='function'){try{await plpGradeParlays(true);}catch(e){}}
+var r=document.getElementById('plp-sum-res');if(r)r.innerHTML=_plpSGPResults(sp);
+},60000);
 
 </script>
 </body>
