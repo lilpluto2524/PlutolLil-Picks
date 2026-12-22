@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v484</title>
+<title>PlutoLil Picks v488</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -291,6 +291,10 @@ body.plp-locked .wrap{visibility:hidden}
 .gc table.plp-qb td,.gc table.plp-qb th{max-width:none!important;overflow:visible!important;text-overflow:clip!important;padding:2px 1px!important;font-size:10px!important;text-align:center!important;white-space:nowrap!important}
 .gc table.plp-qb td:first-child{text-align:left!important;padding-left:4px!important}
 .gc .vc{min-width:0}
+
+/* v485 */
+.plp-why>summary::-webkit-details-marker{display:none}
+.plp-why[open]>summary .plp-dd-arw{display:inline-block;transform:rotate(180deg)}
 </style>
 </head>
 <body>
@@ -318,7 +322,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v484</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v488</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -374,7 +378,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v484'; /* shown in the header + browser tab */
+var PLP_VERSION='v488'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -10924,6 +10928,150 @@ var t=null,run=function(){clearTimeout(t);t=setTimeout(function(){try{plpMarkPar
 var pp=document.getElementById('tp-pp');if(pp&&window.MutationObserver)new MutationObserver(function(ms){if(ms.some(function(m){return Array.prototype.some.call(m.addedNodes,function(n){return n.nodeType===1&&!(n.classList&&n.classList.contains('plp-par-tag'))&&n.id!=='plp-par-legend';});}))run();}).observe(pp,{childList:true,subtree:true});
 document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest&&ev.target.closest('.nba-pp-btn');if(b)setTimeout(run,2500);});
 window._plpMarkParlayProps=run;
+})();
+
+
+/* ===== v485: "WHY THIS PICK" - the model's top 3 reasons (and the biggest one against) on NBA + NFL game cards ===== */
+function _plpN(v,d){v=parseFloat(v);return isNaN(v)?'-':v.toFixed(d==null?1:d);}
+function plpWhyReasons(sport,g){
+if(!g||!g.pred||!g.pred.f)return null;
+var f=g.pred.f,home=g.pred.hp>=g.pred.ap,P=home?g.hI.a:g.aI.a,O=home?g.aI.a:g.hI.a,list=[];
+var pr=function(hv,av){return home?[hv,av]:[av,hv];};
+if(sport==='nba'){
+var H=g.hStats||{},A=g.aStats||{},hr=g.hI.record||'',ar=g.aI.record||'';
+var T={scoring:function(){var x=pr(((H.ppg||0)+(A.papg||0))/2,((A.ppg||0)+(H.papg||0))/2);return 'Scoring matchup: '+P+' projects '+_plpN(x[0])+' vs '+_plpN(x[1]);},
+winPct:function(){var x=pr(hr,ar);return 'Record: '+P+' '+x[0]+' vs '+O+' '+x[1];},
+recentForm:function(){var x=pr(H.l10Wpct,A.l10Wpct);return 'Last 10: '+P+' '+Math.round((x[0]||0)*10)+'-'+(10-Math.round((x[0]||0)*10))+' vs '+Math.round((x[1]||0)*10)+'-'+(10-Math.round((x[1]||0)*10));},
+restDays:function(){var x=pr(H.restDays,A.restDays);return 'Rest: '+P+' '+(x[0]==null?'?':x[0])+' day(s) vs '+(x[1]==null?'?':x[1]);},
+rebounding:function(){var x=pr(H.rpg,A.rpg);return 'Rebounding: '+_plpN(x[0])+' vs '+_plpN(x[1])+' per game';},
+turnovers:function(){var x=pr(H.topg,A.topg);return 'Ball security: '+_plpN(x[0])+' vs '+_plpN(x[1])+' turnovers per game';},
+threePoint:function(){var x=pr(H.fg3Pct,A.fg3Pct);return '3-point shooting: '+_plpN(x[0])+'% vs '+_plpN(x[1])+'%';},
+freeThrow:function(){var x=pr(H.ftPct,A.ftPct);return 'Free throws: '+_plpN(x[0])+'% vs '+_plpN(x[1])+'%';},
+assists:function(){var x=pr(H.apg,A.apg);return 'Ball movement: '+_plpN(x[0])+' vs '+_plpN(x[1])+' assists per game';},
+steals:function(){var x=pr(H.stlpg,A.stlpg);return 'Steals: '+_plpN(x[0])+' vs '+_plpN(x[1])+' per game';},
+blocks:function(){var x=pr(H.blkpg,A.blkpg);return 'Rim protection: '+_plpN(x[0])+' vs '+_plpN(x[1])+' blocks per game';},
+homeCourt:function(){return home?'Home court for '+P:'Home court for '+O;},
+injuries:function(){return 'Injuries: '+O+' is missing more key players';},
+offEff:function(){var x=pr(H.ppg,A.ppg);return 'Offense: '+_plpN(x[0])+' vs '+_plpN(x[1])+' points per game';},
+defEff:function(){var x=pr(H.papg,A.papg);return 'Defense: allows '+_plpN(x[0])+' vs '+_plpN(x[1])+' points per game';},
+pace:function(){return 'Pace: '+P+'\'s tempo favors them';},
+spreadValue:function(){return 'Vegas line also favors '+P;},
+ouPace:function(){return 'Game total environment';}};
+Object.keys(f).forEach(function(k){var x=f[k];if(!x||typeof x!=='object')return;var e=((x.h||0)-(x.a||0))*(x.wt||0)*(home?1:-1);
+if(k==='ouPace'||!isFinite(e)||Math.abs(e)<1e-6)return;var fn=T[k];list.push({k:k,e:e,t:fn?fn():k});});
+}else{
+var h=g.hD||{},a=g.aD||{},rec=function(d){return (d.w||0)+'-'+(d.l||0);};
+var T2={elo:function(){return 'Power rating (Elo) favors '+(this_e>0?P:O);},
+hfa:function(){return 'Home field for '+(home?P:O);},
+record:function(){var x=pr(rec(h),rec(a));return 'Record: '+P+' '+x[0]+' vs '+O+' '+x[1];},
+ppg:function(){var x=pr(h.ppg,a.ppg);return 'Offense: '+_plpN(x[0])+' vs '+_plpN(x[1])+' points per game';},
+papg:function(){var x=pr(h.papg,a.papg);return 'Defense: allows '+_plpN(x[0])+' vs '+_plpN(x[1])+' points per game';},
+ypg:function(){var x=pr(h.ypg,a.ypg);return 'Total offense: '+_plpN(x[0],0)+' vs '+_plpN(x[1],0)+' yards per game';},
+yapg:function(){var x=pr(h.yapg,a.yapg);return 'Total defense: allows '+_plpN(x[0],0)+' vs '+_plpN(x[1],0)+' yards per game';},
+rush:function(){var x=pr(h.rushYpg,a.rushYpg);return 'Run game: '+_plpN(x[0],0)+' vs '+_plpN(x[1],0)+' rush yards per game';},
+pass:function(){var x=pr(h.passYpg,a.passYpg);return 'Pass game: '+_plpN(x[0],0)+' vs '+_plpN(x[1],0)+' pass yards per game';},
+to:function(){var x=pr(h.turnovers,a.turnovers);return 'Turnovers: '+_plpN(x[0],0)+' vs '+_plpN(x[1],0)+' this season';},
+thirdPct:function(){var x=pr(h.thirdPct,a.thirdPct);return '3rd down: '+_plpN(x[0],0)+'% vs '+_plpN(x[1],0)+'%';},
+rzPct:function(){var x=pr(h.rzPct,a.rzPct);return 'Red zone: '+_plpN(x[0],0)+'% vs '+_plpN(x[1],0)+'% TD rate';},
+sacks:function(){var x=pr(h.sacks,a.sacks);return 'Pass rush: '+_plpN(x[0],0)+' vs '+_plpN(x[1],0)+' sacks';},
+pen:function(){var x=pr(h.penYpg,a.penYpg);return 'Discipline: '+_plpN(x[0],0)+' vs '+_plpN(x[1],0)+' penalty yards per game';},
+streak:function(){var x=pr(h.streak,a.streak),fs=function(v){v=v||0;return v>0?'W'+v:(v<0?'L'+(-v):'-');};return 'Streak: '+P+' '+fs(x[0])+' vs '+O+' '+fs(x[1]);},
+pdiff:function(){var x=pr(h.pdiff,a.pdiff),fs=function(v){v=v||0;return (v>0?'+':'')+Math.round(v);};return 'Point differential: '+fs(x[0])+' vs '+fs(x[1]);},
+dvoa:function(){return 'Efficiency rating favors '+(this_e>0?P:O);},
+sos:function(){return 'Strength of schedule favors '+(this_e>0?P:O);},
+wx:function(){return 'Weather conditions';},
+rest:function(){var x=pr(h.rest,a.rest);return 'Rest: '+(x[0]||7)+' days vs '+(x[1]||7);}};
+var this_e=0;
+Object.keys(f).forEach(function(k){var v=f[k];if(typeof v!=='number'||!isFinite(v))return;var e=v*(home?1:-1);if(Math.abs(e)<1e-6||k==='wx')return;this_e=e;var fn=T2[k];list.push({k:k,e:e,t:fn?fn():k});});
+}
+var pos=list.filter(function(x){return x.e>0;}).sort(function(x,y){return y.e-x.e;}).slice(0,3);
+var neg=list.filter(function(x){return x.e<0;}).sort(function(x,y){return x.e-y.e;})[0]||null;
+if(!pos.length)return null;
+return {pick:P,opp:O,pos:pos,neg:neg,wp:home?g.pred.hp:g.pred.ap};
+}
+function plpWhyCards(){
+var sp=SPORT==='nba'?'nba':(SPORT==='nfl'?'nfl':null);if(!sp)return;
+var el=document.getElementById('tp-gm');if(!el)return;
+var gm=_plpLiveGames(sp);
+el.querySelectorAll('.gc[data-gpk^="'+sp+'_"]').forEach(function(card){
+if(card.querySelector('.plp-why'))return;
+var g=gm[card.getAttribute('data-gpk')];var R=plpWhyReasons(sp,g);if(!R)return;
+var top=R.pos[0].e||1,bar=function(e){return Math.max(12,Math.round(Math.abs(e)/top*100));};
+var h='<details class="plp-dd plp-why" style="margin:6px 0;border:1px solid rgba(137,207,240,.18);border-radius:10px;background:rgba(137,207,240,.03)"><summary style="cursor:pointer;list-style:none;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-size:11px;font-weight:900;color:#89CFF0">\uD83E\uDDE0 Why '+R.pick+'?</span><span style="font-size:9px;color:#888">'+R.pos.length+' reasons <span class="plp-dd-arw" style="color:#89CFF0">\u25BC</span></span></summary><div style="padding:0 10px 8px">';
+R.pos.forEach(function(x,i){h+='<div style="padding:4px 0;border-top:1px solid rgba(137,207,240,.06)"><div style="font-size:10px;color:#e0e0e0"><b style="color:#66bb6a">'+(i+1)+'.</b> '+x.t+'</div><div style="height:3px;margin-top:3px;border-radius:2px;background:rgba(255,255,255,.06)"><div style="height:3px;width:'+bar(x.e)+'%;border-radius:2px;background:#66bb6a"></div></div></div>';});
+if(R.neg)h+='<div style="padding:4px 0;border-top:1px solid rgba(137,207,240,.06)"><div style="font-size:10px;color:#e0e0e0"><b style="color:#ef5350">Against:</b> '+R.neg.t+'</div><div style="height:3px;margin-top:3px;border-radius:2px;background:rgba(255,255,255,.06)"><div style="height:3px;width:'+Math.min(100,bar(R.neg.e))+'%;border-radius:2px;background:#ef5350"></div></div></div>';
+h+='<div style="font-size:8px;color:#666;margin-top:4px">Bars show how much each factor moved the model toward '+R.pick+' ('+Math.round(R.wp*100)+'% to win).</div></div></details>';
+var bl=card.querySelector('.bl');if(bl)bl.insertAdjacentHTML('afterend',h);});
+}
+(function(){var el=document.getElementById('tp-gm');
+if(el&&window.MutationObserver){var t=null;new MutationObserver(function(ms){if(ms.some(function(m){return Array.prototype.some.call(m.addedNodes,function(n){return n.nodeType===1&&!(n.classList&&(n.classList.contains('plp-why')||n.classList.contains('plp-live')));});})){clearTimeout(t);t=setTimeout(function(){try{plpWhyCards();}catch(e){console.log('why this pick failed',e.message);}},500);}}).observe(el,{childList:true,subtree:true});}
+setTimeout(function(){try{plpWhyCards();}catch(e){}},2000);})();
+
+
+/* ===== v486: PREGAME PREVIEW in the Live Stats panel before tip-off / kickoff (season comparison, last 5, key players, countdown) ===== */
+function _plpCD(ms){if(ms<=0)return 'Starting now';var m=Math.floor(ms/60000),d=Math.floor(m/1440),h=Math.floor((m%1440)/60),mm=m%60;return (d?d+'d ':'')+(d||h?h+'h ':'')+mm+'m';}
+function _plpPreRows(sp,g){
+if(sp==='nba'){var H=g.hStats||{},A=g.aStats||{};
+return [['Points per game',A.ppg,H.ppg,1,1],['Points allowed',A.papg,H.papg,-1,1],['Rebounds',A.rpg,H.rpg,1,1],['Assists',A.apg,H.apg,1,1],['3-point %',A.fg3Pct,H.fg3Pct,1,1,'%'],['Free throw %',A.ftPct,H.ftPct,1,1,'%'],['Turnovers',A.topg,H.topg,-1,1],['Steals',A.stlpg,H.stlpg,1,1],['Blocks',A.blkpg,H.blkpg,1,1],['Last 10 win %',A.l10Wpct!=null?A.l10Wpct*100:null,H.l10Wpct!=null?H.l10Wpct*100:null,1,0,'%']];}
+var h=g.hD||{},a=g.aD||{};
+return [['Points per game',a.ppg,h.ppg,1,1],['Points allowed',a.papg,h.papg,-1,1],['Yards per game',a.ypg,h.ypg,1,0],['Yards allowed',a.yapg,h.yapg,-1,0],['Pass yards',a.passYpg,h.passYpg,1,0],['Rush yards',a.rushYpg,h.rushYpg,1,0],['Turnovers',a.turnovers,h.turnovers,-1,0],['3rd down %',a.thirdPct,h.thirdPct,1,0,'%'],['Red zone %',a.rzPct,h.rzPct,1,0,'%'],['Sacks',a.sacks,h.sacks,1,0],['Point differential',a.pdiff,h.pdiff,1,0]];}
+function _plpPreviewHTML(sp,g,d){
+var aA=g.aI.a,hA=g.hI.a,t=new Date(g.pg.date).getTime()||0;
+var tm=t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+var c='text-align:center;padding:4px 2px;font-variant-numeric:tabular-nums;';
+var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-size:11px;font-weight:800;color:#89CFF0">Pregame Preview</span><span style="font-size:9px;color:#ffd54f;font-weight:800">'+(sp==='nba'?'Tips':'Kicks off')+' in <span class="plp-cd" data-t="'+t+'">'+_plpCD(t-Date.now())+'</span>'+(tm?' \u00B7 '+tm:'')+'</span></div>';
+/* season comparison */
+h+='<div style="font-size:9px;color:#888;font-weight:800;margin:2px 0">SEASON COMPARISON</div><table style="width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed"><tr style="color:#888;font-size:9px"><th style="text-align:left;width:46%">Stat</th><th style="'+c+'">'+aA+'</th><th style="'+c+'">'+hA+'</th></tr>';
+_plpPreRows(sp,g).forEach(function(r){var av=parseFloat(r[1]),hv=parseFloat(r[2]);if(isNaN(av)&&isNaN(hv))return;
+var f=function(v){return isNaN(v)?'-':(r[0]==='Point differential'&&v>0?'+':'')+v.toFixed(r[4])+(r[5]||'');};
+var better=(!isNaN(av)&&!isNaN(hv)&&av!==hv)?((av-hv)*r[3]>0?'a':'h'):'';
+h+='<tr style="border-top:1px solid rgba(255,255,255,.05)"><td style="padding:4px 2px;color:#ccc">'+r[0]+'</td><td style="'+c+(better==='a'?'color:#66bb6a;font-weight:800':'color:#e0e0e0')+'">'+f(av)+'</td><td style="'+c+(better==='h'?'color:#66bb6a;font-weight:800':'color:#e0e0e0')+'">'+f(hv)+'</td></tr>';});
+h+='</table>';
+/* last 5 */
+var l5=(d&&d.lastFiveGames)||[];
+if(l5.length){h+='<div style="font-size:9px;color:#888;font-weight:800;margin:8px 0 2px">LAST 5 GAMES</div>';
+[aA,hA].forEach(function(ab){var tL=l5.find(function(x){return x.team&&x.team.abbreviation===ab;});if(!tL)return;var ev=(tL.events||[]).slice(0,5),w=0,l=0;
+var chips=ev.map(function(e){var r=String(e.gameResult||'').toUpperCase();if(r==='W')w++;else if(r==='L')l++;var clr=r==='W'?'#66bb6a':(r==='L'?'#ef5350':'#888');
+return '<span title="'+(e.atVs||'')+' '+((e.opponent&&e.opponent.abbreviation)||'')+' '+(e.score||'')+'" style="display:inline-block;min-width:44px;text-align:center;font-size:8px;border:1px solid '+clr+';color:'+clr+';border-radius:4px;padding:1px 3px;margin:1px">'+r+' '+(e.atVs==='@'?'@':'v')+((e.opponent&&e.opponent.abbreviation)||'')+'<br><span style="color:#aaa">'+(e.score||'')+'</span></span>';}).join('');
+h+='<div style="display:flex;align-items:center;gap:6px;margin:2px 0;flex-wrap:wrap"><b style="font-size:10px;color:#e0e0e0;min-width:62px">'+ab+' '+w+'-'+l+'</b><span>'+chips+'</span></div>';});}
+/* key players (season leaders) */
+var ld=(d&&d.leaders)||[];
+if(ld.length){var want=sp==='nba'?['points','rebounds','assists']:['passingYards','rushingYards','receivingYards'];
+var lbl=sp==='nba'?{points:'PTS',rebounds:'REB',assists:'AST'}:{passingYards:'PASS',rushingYards:'RUSH',receivingYards:'REC'};
+h+='<div style="font-size:9px;color:#888;font-weight:800;margin:8px 0 2px">KEY PLAYERS</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">';
+[aA,hA].forEach(function(ab){var tL=ld.find(function(x){return x.team&&x.team.abbreviation===ab;});
+h+='<div style="border:1px solid rgba(137,207,240,.12);border-radius:6px;padding:4px 6px"><div style="font-size:10px;font-weight:900;color:#89CFF0;margin-bottom:2px">'+ab+'</div>';
+if(!tL){h+='<div style="font-size:9px;color:#666">No leaders yet</div>';}
+else want.forEach(function(cat){var _re=new RegExp('^'+cat.replace(/Yards$/,''),'i');var cL=(tL.leaders||[]).find(function(x){return x.name===cat;})||(tL.leaders||[]).find(function(x){return _re.test(x.name||'');});/* v488: pregame names are pointsPerGame etc. */var top=cL&&cL.leaders&&cL.leaders[0];if(!top)return;
+var nm=(top.athlete&&(top.athlete.shortName||top.athlete.displayName))||'?';
+h+='<div style="font-size:9px;color:#ccc;line-height:1.5"><b style="color:#888;display:inline-block;width:32px">'+lbl[cat]+'</b>'+nm+' <span style="color:#e0e0e0;font-weight:800">'+(top.displayValue||'')+'</span></div>';});
+h+='</div>';});
+h+='</div>';}
+h+='<div style="font-size:8px;color:#666;margin-top:6px;text-align:center">Switches to live stats automatically once the game starts.</div>';
+return h;}
+(function(){
+/* v487: NBA re-creates its Live Stats loader on every games load, so keep the preview wrapper on through a property setter */
+['nba','nfl'].forEach(function(sp){
+var key=sp==='nba'?'plpLoadNBALiveStats':'plpLoadNFLLiveStats',orig=window[key];
+var wrap=function(evId,pn){
+var real=orig;if(typeof real!=='function')return;
+var g=_plpLiveGames(sp)[sp+'_'+evId],t=g&&g.pg?new Date(g.pg.date).getTime()||0:0;
+var stt=g&&g.pg?String(g.pg.status||'').toLowerCase():'';
+if(!g||!g.pg||stt==='live'||stt==='final'||!t||t<=Date.now())return real(evId,pn);
+pn.innerHTML='<div class="ld"><div class="spin"></div> Loading pregame preview...</div>';
+var u=sp==='nba'?'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event='+evId:'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/summary?event='+evId;
+var draw=function(d){try{pn.innerHTML=_plpPreviewHTML(sp,g,d);}catch(e){console.log('pregame preview failed',e.message);return real(evId,pn);}
+clearInterval(pn._plpCD);pn._plpCD=setInterval(function(){
+if(!document.body.contains(pn)||pn.style.display==='none'){clearInterval(pn._plpCD);return;}
+var el=pn.querySelector('.plp-cd');if(!el){clearInterval(pn._plpCD);return;}
+var left=(+el.getAttribute('data-t'))-Date.now();el.textContent=_plpCD(left);
+if(left<=-60000){clearInterval(pn._plpCD);real(evId,pn);}},15000);};
+fetch(u).then(function(r){return r.json();}).then(draw).catch(function(){draw(null);});
+};
+wrap._plpPre=true;
+try{Object.defineProperty(window,key,{configurable:true,get:function(){return wrap;},set:function(v){if(typeof v==='function'&&!v._plpPre)orig=v;}});}
+catch(e){window[key]=wrap;}
+});
 })();
 
 </script>
