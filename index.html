@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v489</title>
+<title>PlutoLil Picks v490</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -322,7 +322,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v489</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v490</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -378,7 +378,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v489'; /* shown in the header + browser tab */
+var PLP_VERSION='v490'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -11232,6 +11232,53 @@ var bar=document.getElementById('plp-slate-bar');if(bar&&!bar.querySelector('#pl
 var pt=document.getElementById('tp-pt');if(pt&&sp&&pt.firstChild&&!document.getElementById('plp-recap-bar')){var d=document.createElement('div');d.id='plp-recap-bar';d.style.cssText='display:flex;justify-content:flex-end;margin:4px 0 6px';d.innerHTML='<button class="xb" style="color:#66bb6a;border-color:rgba(102,187,106,.4)">\uD83D\uDCCA Share daily recap</button>';d.firstChild.addEventListener('click',function(){plpShareRecap();});pt.insertBefore(d,pt.firstChild);}};
 ['tp-gm','tp-pt'].forEach(function(id){var el=document.getElementById(id);if(el&&window.MutationObserver){var t=null;new MutationObserver(function(){clearTimeout(t);t=setTimeout(add,400);}).observe(el,{childList:true});}});
 setTimeout(add,2500);})();
+
+
+/* ===== v490: LEG SWAP on the Hail Mary / Mini Hail Mary ===== */
+function _plpHMLocked(sport,H){if(!H)return true;var gm=_plpLiveGames(sport),now=Date.now();
+return (H.legs||[]).some(function(l){var g=gm[l.g],pg=g&&g.pg;if(!pg)return false;var st=String(pg.status||'').toLowerCase(),t=new Date(pg.date).getTime()||0;return st==='live'||st==='final'||(t&&t<=now);});}
+function _plpHMBox(){var b=document.querySelector('#parlay-builder-results .plp-hm-save');return b?b.closest('details'):null;}
+function _plpHMRows(box){return Array.prototype.filter.call(box.querySelectorAll('div'),function(d){return d.children.length===2&&d.firstElementChild.tagName==='SPAN'&&/font-size:\s*10px/.test(d.getAttribute('style')||'')&&/padding:\s*2px 0/.test(d.getAttribute('style')||'');});}
+function plpHMSwapDecorate(){
+var sport=SPORT==='nba'?'nba':(SPORT==='nfl'?'nfl':null);if(!sport)return;
+var H=window._plpHM&&window._plpHM[sport],box=_plpHMBox();if(!H||!box)return;
+var locked=_plpHMLocked(sport,H),pool=(window._plpSwapPool||{})[sport]||{},rows=_plpHMRows(box);
+var note=box.querySelector('.plp-hm-lock');
+if(locked){box.querySelectorAll('.plp-hm-swap').forEach(function(b){b.remove();});if(!note){var pd=box.querySelector('summary').nextElementSibling;if(pd)pd.insertAdjacentHTML('afterbegin','<div class="plp-hm-lock" style="font-size:8px;color:#888;margin-bottom:4px">\uD83D\uDD12 Swaps locked: the first game has started.</div>');}return;}
+if(note)note.remove();
+H.legs.forEach(function(l,j){var row=rows.find(function(r){return r.firstElementChild.textContent.indexOf(l.pick)===0;});if(!row)return;
+var ex=row.querySelector('.plp-hm-swap');if(!(pool[l.g]||[]).length){if(ex)ex.remove();return;}
+if(ex){ex.setAttribute('data-j',j);return;}
+row.lastElementChild.insertAdjacentHTML('beforeend',' <button class="xb plp-hm-swap" data-j="'+j+'" title="Swap for the next best prop" style="padding:0 5px;font-size:9px;color:#bb86fc;border-color:rgba(187,134,252,.4);margin-left:4px">\u21C4</button>');});}
+function plpHMSwapLeg(j,btn){
+var sport=SPORT==='nba'?'nba':'nfl',H=window._plpHM&&window._plpHM[sport];if(!H)return;
+if(_plpHMLocked(sport,H)){alert('A Hail Mary game has started, so legs are locked.');plpHMSwapDecorate();return;}
+var cur=H.legs[j];if(!cur)return;
+var pool=((window._plpSwapPool||{})[sport]||{})[cur.g]||[],used={};
+H.legs.forEach(function(l,k){if(k!==j)used[l.pid+'|'+l.stat]=1;});
+var cnt={reb:0,ast:0};if(H.mini)H.legs.forEach(function(l,k){if(k!==j&&l.team===cur.team&&cnt[l.stat]!==undefined)cnt[l.stat]++;});
+var cand=pool.filter(function(c){if(c.team!==cur.team)return false;if(used[c.pid+'|'+c.stat])return false;
+if(H.legs.some(function(l,k){return k!==j&&l.pid===c.pid;}))return false;/* one leg per player */
+if(H.mini&&(c.p<0.72||(cnt[c.stat]!==undefined&&cnt[c.stat]>=2)))return false;return true;});
+var idx=-1;cand.forEach(function(c,k){if(c.pid===cur.pid&&c.stat===cur.stat&&c.line===cur.line)idx=k;});
+var nx=cand.length?cand[(idx+1)%cand.length]:null;
+if(!nx||(nx.pid===cur.pid&&nx.stat===cur.stat&&nx.line===cur.line)){btn.textContent='none';setTimeout(function(){btn.textContent='\u21C4';},1500);return;}
+var oldP=H.p,L=JSON.parse(JSON.stringify(nx));L.g=cur.g;L.m=cur.m;L.team=cur.team;H.legs[j]=L;
+H.p=H.legs.reduce(function(m,l){return m*l.p;},1);H.odds=_plpOddsA(H.p);
+var row=btn.parentElement&&btn.parentElement.parentElement,lc=L.p>=0.75?'#66bb6a':L.p>=0.6?'#ffd54f':'#ffa726';
+if(row)row.innerHTML='<span>'+L.pick+' <span style="font-size:8px;font-weight:800;color:#89CFF0">'+(L.team||'')+'</span> <span style="font-size:7px;font-weight:900;color:#bb86fc">SWAPPED</span></span><span style="font-weight:800;color:'+lc+'">'+(L.p*100).toFixed(0)+'% <button class="xb plp-hm-swap" data-j="'+j+'" title="Swap for the next best prop" style="padding:0 5px;font-size:9px;color:#bb86fc;border-color:rgba(187,134,252,.4);margin-left:4px">\u21C4</button></span>';
+var box=_plpHMBox();if(box){var sm=box.querySelector('summary'),sps=sm?sm.querySelectorAll('span[style*="font-weight:900"]'):[];
+var pc=Array.prototype.find.call(sps,function(x){return /%$/.test(x.textContent.trim());});
+if(pc){pc.textContent=(H.p*100<0.1?'<0.1':(H.p*100).toFixed(2))+'%';var od=pc.nextElementSibling;if(od)od.textContent=H.odds;}
+var nt=box.querySelector('.plp-hm-note');if(!nt){var pd=sm.nextElementSibling;pd.insertAdjacentHTML('afterbegin','<div class="plp-hm-note" style="font-size:9px;color:#bb86fc;margin-bottom:4px"></div>');nt=box.querySelector('.plp-hm-note');}
+nt.textContent='\u21C4 '+cur.pick+' \u2192 '+L.pick+' \u00B7 chance '+(oldP*100).toFixed(2)+'% \u2192 '+(H.p*100).toFixed(2)+'%';
+var sv=box.querySelector('.plp-hm-save');if(sv&&sv.disabled){sv.disabled=false;sv.textContent='Save';}}
+try{plpPTLogHM(H,sport);}catch(e){}
+var el=document.getElementById('parlay-builder-results');try{if(el)plpSaveSGPBuild(sport,el);}catch(e){}
+}
+document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest&&ev.target.closest('.plp-hm-swap');if(!b)return;ev.preventDefault();ev.stopPropagation();plpHMSwapLeg(+b.getAttribute('data-j'),b);},true);
+(function(){var el=document.getElementById('parlay-builder-results');if(el&&window.MutationObserver){var t=null;new MutationObserver(function(ms){if(ms.some(function(m){return Array.prototype.some.call(m.addedNodes,function(n){return n.nodeType===1&&!(n.classList&&(n.classList.contains('plp-hm-swap')||n.classList.contains('plp-hm-note')||n.classList.contains('plp-hm-lock')||n.classList.contains('plp-swap')||n.classList.contains('plp-swap-note')));});})){clearTimeout(t);t=setTimeout(function(){try{plpHMSwapDecorate();}catch(e){console.log('hail mary swap failed',e.message);}},550);}}).observe(el,{childList:true,subtree:true});}
+setInterval(function(){try{plpHMSwapDecorate();}catch(e){}},60000);})();
 
 </script>
 </body>
