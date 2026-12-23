@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v490</title>
+<title>PlutoLil Picks v491</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -322,7 +322,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v490</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v491</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -378,7 +378,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v490'; /* shown in the header + browser tab */
+var PLP_VERSION='v491'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -11279,6 +11279,38 @@ var el=document.getElementById('parlay-builder-results');try{if(el)plpSaveSGPBui
 document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest&&ev.target.closest('.plp-hm-swap');if(!b)return;ev.preventDefault();ev.stopPropagation();plpHMSwapLeg(+b.getAttribute('data-j'),b);},true);
 (function(){var el=document.getElementById('parlay-builder-results');if(el&&window.MutationObserver){var t=null;new MutationObserver(function(ms){if(ms.some(function(m){return Array.prototype.some.call(m.addedNodes,function(n){return n.nodeType===1&&!(n.classList&&(n.classList.contains('plp-hm-swap')||n.classList.contains('plp-hm-note')||n.classList.contains('plp-hm-lock')||n.classList.contains('plp-swap')||n.classList.contains('plp-swap-note')));});})){clearTimeout(t);t=setTimeout(function(){try{plpHMSwapDecorate();}catch(e){console.log('hail mary swap failed',e.message);}},550);}}).observe(el,{childList:true,subtree:true});}
 setInterval(function(){try{plpHMSwapDecorate();}catch(e){}},60000);})();
+
+
+/* ===== v491: ↻ REFRESH BUTTON ON EVERY GAME CARD (reloads, then jumps back to the same card) ===== */
+function plpCardRefreshDecorate(){
+var el=document.getElementById('tp-gm');if(!el)return;
+el.querySelectorAll('.gc[data-gpk]').forEach(function(card){
+if(card.querySelector(':scope > .plp-card-ref'))return;
+if(getComputedStyle(card).position==='static')card.style.position='relative';
+var b=document.createElement('button');b.className='xb plp-card-ref';b.title='Refresh this game';b.textContent='\u21BB';
+b.style.cssText='position:absolute;top:6px;right:6px;z-index:5;padding:2px 7px;font-size:12px;line-height:1.2;color:#89CFF0;border-color:rgba(137,207,240,.35);background:rgba(10,10,26,.85)';
+card.insertBefore(b,card.firstChild);});}
+function plpRefreshCard(gpk,btn){
+if(window._plpCardRefBusy)return;window._plpCardRefBusy=true;
+var card=btn.closest('.gc'),off=card?card.getBoundingClientRect().top:80;
+btn.textContent='\u23F3';btn.disabled=true;
+try{if(window._plpLiveSum)delete window._plpLiveSum[gpk];}catch(e){}
+try{fetchCache={};}catch(e){}
+try{if(typeof rescoreAll==='function')rescoreAll();}catch(e){}
+var fn=SPORT==='mlb'?loadGames:(SPORT==='nfl'?loadNFLGames:loadNBAGames),done=false;
+var back=function(){if(done)return;var c=document.querySelector('#tp-gm .gc[data-gpk="'+gpk+'"]');if(!c)return;done=true;window._plpCardRefBusy=false;
+var y=window.pageYOffset+c.getBoundingClientRect().top-off;window.scrollTo(0,Math.max(0,y));
+var bs=c.style.boxShadow;c.style.transition='box-shadow .3s';c.style.boxShadow='0 0 0 2px #89CFF0,0 0 14px rgba(137,207,240,.5)';setTimeout(function(){c.style.boxShadow=bs;},1400);
+try{plpCardRefreshDecorate();}catch(e){}
+setTimeout(function(){try{plpLiveCards();}catch(e){}try{plpLiveAlerts();}catch(e){}},300);};
+var t0=Date.now(),poll=setInterval(function(){if(done||Date.now()-t0>45000){clearInterval(poll);if(!done){window._plpCardRefBusy=false;}return;}
+var ld=document.querySelector('#tp-gm .ld');if(!ld)back();},400);
+try{Promise.resolve(fn()).then(function(){setTimeout(back,150);}).catch(function(){setTimeout(back,150);});}catch(e){window._plpCardRefBusy=false;}
+}
+document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest&&ev.target.closest('.plp-card-ref');if(!b)return;ev.preventDefault();ev.stopPropagation();
+var c=b.closest('.gc');if(c)plpRefreshCard(c.getAttribute('data-gpk'),b);},true);
+(function(){var el=document.getElementById('tp-gm');if(el&&window.MutationObserver){var t=null;new MutationObserver(function(){clearTimeout(t);t=setTimeout(function(){try{plpCardRefreshDecorate();}catch(e){}},350);}).observe(el,{childList:true});}
+setTimeout(function(){try{plpCardRefreshDecorate();}catch(e){}},2000);})();
 
 </script>
 </body>
