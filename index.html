@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v504</title>
+<title>PlutoLil Picks v505</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -332,7 +332,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v504</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v505</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -388,7 +388,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v504'; /* shown in the header + browser tab */
+var PLP_VERSION='v505'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -11001,7 +11001,7 @@ rzPct:function(){var x=pr(h.rzPct,a.rzPct);return 'Red zone: '+_plpN(x[0],0)+'% 
 sacks:function(){var x=pr(h.sacks,a.sacks);return 'Pass rush: '+_plpN(x[0],0)+' vs '+_plpN(x[1],0)+' sacks';},
 pen:function(){var x=pr(h.penYpg,a.penYpg);return 'Discipline: '+_plpN(x[0],0)+' vs '+_plpN(x[1],0)+' penalty yards per game';},
 streak:function(){var x=pr(h.streak,a.streak),fs=function(v){v=v||0;return v>0?'W'+v:(v<0?'L'+(-v):'-');};return 'Streak: '+P+' '+fs(x[0])+' vs '+O+' '+fs(x[1]);},
-pdiff:function(){var x=pr(h.pdiff,a.pdiff),fs=function(v){v=v||0;return (v>0?'+':'')+Math.round(v);};return 'Point differential: '+fs(x[0])+' vs '+fs(x[1]);},
+pdiff:function(){/* v505: per game, with season total */var pg=function(d){var n=(d.w||0)+(d.l||0);return n?(d.pdiff||0)/n:0;},x=pr(pg(h),pg(a)),t=pr(h.pdiff,a.pdiff),fs=function(v,dec){v=v||0;return (v>0?'+':'')+(dec?v.toFixed(1):Math.round(v));};return 'Point differential per game: '+P+' '+fs(x[0],1)+' vs '+O+' '+fs(x[1],1)+' (season '+fs(t[0])+' vs '+fs(t[1])+')';},
 dvoa:function(){return 'Efficiency rating favors '+(this_e>0?P:O);},
 sos:function(){return 'Strength of schedule favors '+(this_e>0?P:O);},
 wx:function(){return 'Weather conditions';},
@@ -11039,7 +11039,7 @@ function _plpPreRows(sp,g){
 if(sp==='nba'){var H=g.hStats||{},A=g.aStats||{};
 return [['Points per game',A.ppg,H.ppg,1,1],['Points allowed',A.papg,H.papg,-1,1],['Rebounds',A.rpg,H.rpg,1,1],['Assists',A.apg,H.apg,1,1],['3-point %',A.fg3Pct,H.fg3Pct,1,1,'%'],['Free throw %',A.ftPct,H.ftPct,1,1,'%'],['Turnovers',A.topg,H.topg,-1,1],['Steals',A.stlpg,H.stlpg,1,1],['Blocks',A.blkpg,H.blkpg,1,1],['Last 10 win %',A.l10Wpct!=null?A.l10Wpct*100:null,H.l10Wpct!=null?H.l10Wpct*100:null,1,0,'%']];}
 var h=g.hD||{},a=g.aD||{};
-return [['Points per game',a.ppg,h.ppg,1,1],['Points allowed',a.papg,h.papg,-1,1],['Yards per game',a.ypg,h.ypg,1,0],['Yards allowed',a.yapg,h.yapg,-1,0],['Pass yards',a.passYpg,h.passYpg,1,0],['Rush yards',a.rushYpg,h.rushYpg,1,0],['Turnovers',a.turnovers,h.turnovers,-1,0],['3rd down %',a.thirdPct,h.thirdPct,1,0,'%'],['Red zone %',a.rzPct,h.rzPct,1,0,'%'],['Sacks',a.sacks,h.sacks,1,0],['Point differential',a.pdiff,h.pdiff,1,0]];}
+return [['Points per game',a.ppg,h.ppg,1,1],['Points allowed',a.papg,h.papg,-1,1],['Yards per game',a.ypg,h.ypg,1,0],['Yards allowed',a.yapg,h.yapg,-1,0],['Pass yards',a.passYpg,h.passYpg,1,0],['Rush yards',a.rushYpg,h.rushYpg,1,0],['Turnovers',a.turnovers,h.turnovers,-1,0],['3rd down %',a.thirdPct,h.thirdPct,1,0,'%'],['Red zone %',a.rzPct,h.rzPct,1,0,'%'],['Sacks',a.sacks,h.sacks,1,0],['Point diff per game',((a.w||0)+(a.l||0))?(a.pdiff||0)/((a.w||0)+(a.l||0)):null,((h.w||0)+(h.l||0))?(h.pdiff||0)/((h.w||0)+(h.l||0)):null,1,1]];}
 function _plpPreviewHTML(sp,g,d){
 var aA=g.aI.a,hA=g.hI.a,t=new Date(g.pg.date).getTime()||0;
 var tm=t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
@@ -11048,7 +11048,7 @@ var h='<div style="display:flex;justify-content:space-between;align-items:center
 /* season comparison */
 h+='<div style="font-size:9px;color:#888;font-weight:800;margin:2px 0">SEASON COMPARISON</div><table style="width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed"><tr style="color:#888;font-size:9px"><th style="text-align:left;width:46%">Stat</th><th style="'+c+'">'+aA+'</th><th style="'+c+'">'+hA+'</th></tr>';
 _plpPreRows(sp,g).forEach(function(r){var av=parseFloat(r[1]),hv=parseFloat(r[2]);if(isNaN(av)&&isNaN(hv))return;
-var f=function(v){return isNaN(v)?'-':(r[0]==='Point differential'&&v>0?'+':'')+v.toFixed(r[4])+(r[5]||'');};
+var f=function(v){return isNaN(v)?'-':(/^Point diff/.test(r[0])&&v>0?'+':'')+v.toFixed(r[4])+(r[5]||'');};
 var better=(!isNaN(av)&&!isNaN(hv)&&av!==hv)?((av-hv)*r[3]>0?'a':'h'):'';
 h+='<tr style="border-top:1px solid rgba(255,255,255,.05)"><td style="padding:4px 2px;color:#ccc">'+r[0]+'</td><td style="'+c+(better==='a'?'color:#66bb6a;font-weight:800':'color:#e0e0e0')+'">'+f(av)+'</td><td style="'+c+(better==='h'?'color:#66bb6a;font-weight:800':'color:#e0e0e0')+'">'+f(hv)+'</td></tr>';});
 h+='</table>';
