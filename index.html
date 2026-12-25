@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v510</title>
+<title>PlutoLil Picks v514</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -332,7 +332,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v510</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v514</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -388,7 +388,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v510'; /* shown in the header + browser tab */
+var PLP_VERSION='v514'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -486,7 +486,7 @@ var NFL={
 };
 
 var NFL_DOMES={1:true,6:true,8:true,11:true,13:true,14:true,16:true,18:true,22:true,24:true};
-var NFL_TIME_SLOTS={TNF:{label:'Thursday Night Football'},SAT:{label:'Saturday Games'},EARLY:{label:'Early Slate (1:00 PM ET)'},LATE:{label:'Late Slate (4:05/4:25 PM ET)'},SNF:{label:'Sunday Night Football'},MNF:{label:'Monday Night Football'}};
+var NFL_TIME_SLOTS={TUE:{label:'Tuesday Games'},WED:{label:'Wednesday Games'},TNF:{label:'Thursday Night Football'},FRI:{label:'Friday Games'},SAT:{label:'Saturday Games'},EARLY:{label:'Early Slate (1:00 PM ET)'},LATE:{label:'Late Slate (4:05/4:25 PM ET)'},SNF:{label:'Sunday Night Football'},MNF:{label:'Monday Night Football'}};
 
 /* --- Utility Functions --- */
 function fmtDate(d){var m=d.getMonth()+1;var dy=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(dy<10?'0':'')+dy;}
@@ -512,18 +512,16 @@ function teamImg(id){return'<img class="tm-logo" src="https://www.mlbstatic.com/
 function teamImgSm(id){return'<img class="tm-logo-sm" src="https://www.mlbstatic.com/team-logos/'+id+'.svg" onerror="this.style.display=\'none\'" alt="">';}
 function nflTeamImg(id){return'<img class="tm-logo" src="https://a.espncdn.com/i/teamlogos/nfl/500/'+((NFL[id]&&NFL[id].a)||'NFL').toLowerCase()+'.png" onerror="this.style.display=\'none\'" alt="">';}
 
+/* v513: real Eastern-time day + hour (handles DST, works in every browser) */
+function _plpETParts(dateStr){var d=new Date(dateStr);if(isNaN(d))return null;
+try{var p={};new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',hourCycle:'h23'}).formatToParts(d).forEach(function(x){p[x.type]=x.value;});
+var DAYS={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};return {day:DAYS[p.weekday],hr:parseInt(p.hour,10)%24};}
+catch(e){var m=d.getUTCMonth(),off=(m>=10||m<=1)?5:4,h=d.getUTCHours()-off,dy=d.getUTCDay();if(h<0){h+=24;dy=(dy+6)%7;}return {day:dy,hr:h};}}
 function getGameSlot(dateStr){
-if(!dateStr)return'EARLY';
-var d=new Date(dateStr);
-var et=new Date(d.toLocaleString('en-US',{timeZone:'America/New_York'}));
-var day=et.getDay();
-var hour=et.getHours();
-if(day===4)return'TNF';
-if(day===6)return'SAT';
-if(day===1)return'MNF';
-if(hour>=20)return'SNF';
-if(hour>=16)return'LATE';
-return'EARLY';
+var t=_plpETParts(dateStr);if(!t)return'EARLY';
+if(t.day===4)return'TNF';if(t.day===1)return'MNF';
+if(t.day===5)return'FRI';if(t.day===6)return'SAT';if(t.day===2)return'TUE';if(t.day===3)return'WED';
+if(t.hr>=20)return'SNF';if(t.hr>=16)return'LATE';return'EARLY';
 }
 
 function getNFLWeek(){
@@ -669,7 +667,7 @@ var margin=hSc-aSc;
 /* v434: grade the line exactly as the Spread box shows it: "+2.0 NE" = home team +2.
    spread = away minus home projected score, so home covers when (home margin + spread) > 0 */
 var _cv=(hSc-aSc)+e.bl.spread;
-e.bl.spW=_cv>0?true:(_cv<0?false:null);
+e.bl.spW=_cv>0?true:(_cv<0?false:null);e.bl.spP=_cv===0;/* v511: spread push */
 }
 if(e.bl&&e.bl.ouLine!==undefined&&e.bl.ouLine!==null){
 var totalPts=hSc+aSc;
@@ -1248,6 +1246,9 @@ var _T=Math.max(20,_hE+_aE),_m=hSc-aSc;
 hSc=Math.round((_T+_m)/2);aSc=hSc-_m;if(aSc<3){aSc=3;hSc=aSc+_m;}if(hSc<3){hSc=3;aSc=hSc-_m;}
 blended=_T;ouPk=_T>vegasTotal?'Over':'Under';
 var spread=aSc-hSc;
+/* v512: half-point spreads so NFL spreads never push. A whole-number margin moves 0.5 toward the favorite
+   (-3 -> -2.5, +3 -> +2.5): a win by exactly the old number now covers instead of pushing. */
+if(spread===0)spread=pred.hp>=pred.ap?-0.5:0.5;else if(spread%1===0)spread=spread>0?spread+0.5:spread-0.5;/* v514: move AWAY from zero (+4 -> +4.5, -3 -> -3.5) */
 var hA=(NFL[hId]&&NFL[hId].a)||'HOME';
 var spTxt=(spread>0?'+':'')+spread.toFixed(1)+' '+hA;
 var hML,aML;
@@ -2238,6 +2239,7 @@ var bl=nflBetLines(pred,hD,aD,pg.hId,pg.aId,vegasData);
 var gpk='nfl_'+pg.id;
 var pick=pred.hp>=0.5?hI.a:aI.a;
 nflTrk.add(gpk,pick,hI.a,aI.a,pred.conf,bl);
+try{plpNFLHalfSync(gpk,bl,pg);}catch(e){}/* v512 */
 try{plpNFLQBTrkSync(gpk,pick,pred.conf,bl,pg,hD,aD);}catch(e){}/* v509 */
 
 if(pg.status==='final'){
@@ -2265,6 +2267,7 @@ if(!bySlot[g.slot])bySlot[g.slot]=[];
 bySlot[g.slot].push(g);
 });
 
+slotOrder=Object.keys(bySlot);/* v513: slots in kickoff order (games are already sorted by time) */
 var h=renderSortBar();
 slotOrder.forEach(function(slot){
 if(!bySlot[slot])return;
@@ -2339,10 +2342,10 @@ h+='<div style="text-align:center;font-size:10px;margin:4px 0"><strong>'+scoreLa
 }
 var nTrk=nflTrk.d.p.find(function(x){return x.g===g.gpk;});
 var nSpBdr='rgba(137,207,240,.3)',nOuBdr='rgba(137,207,240,.3)',nMlBdr='rgba(137,207,240,.3)';
-if(nTrk&&nTrk.w!==null){if(nTrk.w)nMlBdr='#66bb6a';else nMlBdr='#ef5350';if(nTrk.bl&&nTrk.bl.spW===true)nSpBdr='#66bb6a';else if(nTrk.bl&&nTrk.bl.spW===false)nSpBdr='#ef5350';if(nTrk.bl&&nTrk.bl.ouW===true)nOuBdr='#66bb6a';else if(nTrk.bl&&nTrk.bl.ouW===false)nOuBdr='#ef5350';}
+if(nTrk&&nTrk.w!==null){if(nTrk.w)nMlBdr='#66bb6a';else nMlBdr='#ef5350';if(nTrk.bl&&nTrk.bl.spW===true)nSpBdr='#66bb6a';else if(nTrk.bl&&nTrk.bl.spW===false)nSpBdr='#ef5350';else if(nTrk.bl&&nTrk.bl.spP)nSpBdr='#aaaaaa';if(nTrk.bl&&nTrk.bl.ouW===true)nOuBdr='#66bb6a';else if(nTrk.bl&&nTrk.bl.ouW===false)nOuBdr='#ef5350';}
 h+='<div class="bl">';
 h+='<div class="bx" style="border:1px solid '+nMlBdr+'"><div class="bt">ML</div><div class="bv">'+fmtML(g.bl.hML)+' / '+fmtML(g.bl.aML)+'</div></div>';
-h+='<div class="bx" style="border:1px solid '+nSpBdr+'"><div class="bt">Spread</div><div class="bv">'+g.bl.spTxt+'</div></div>';
+h+='<div class="bx" style="border:1px solid '+nSpBdr+'"><div class="bt">Spread</div><div class="bv">'+g.bl.spTxt+'</div>'+(nTrk&&nTrk.bl&&nTrk.bl.spP?'<div style="font-size:9px;font-weight:900;color:#aaa">PUSH</div>':'')+'</div>';
 h+='<div class="bx" style="border:1px solid '+nOuBdr+'"><div class="bt">O/U</div><div class="bv">'+g.bl.ouPk+' '+g.bl.ouLine+'</div></div>';
 h+='</div>';
 
@@ -6795,8 +6798,8 @@ boxes.push(plpPropBox({lbl:colName.toUpperCase(),proj:line.projected,avg:line.av
 return boxes.length?plpPropCard(p.name+(p.q?'<span title="Questionable" style="display:inline-block;margin-left:4px;padding:0 4px;border-radius:3px;background:#ffd54f;color:#0a0a23;font-size:8px;font-weight:900;vertical-align:middle">Q</span>':''),sub,p.matchupRating,mClrOf(p.matchupRating),boxes,null):'';};
 var wrapCards=function(c){return '<div style="background:rgba(137,207,240,.02);border-radius:8px;padding:0 6px">'+c+'</div>';};
 var slotOf=function(t){try{var o=getNFLSlot(t);return (o&&o.label)||'Other';}catch(e){return 'Other';}};
-var SLOT_ORDER=['TNF','FRI','SAT','Early','Late','SNF','MNF','Other'];
-var SLOT_NAME={TNF:'Thursday Night Football',FRI:'Friday',SAT:'Saturday',Early:'Sunday Early (1:00 PM ET)',Late:'Sunday Late (4:05 / 4:25 PM ET)',SNF:'Sunday Night Football',MNF:'Monday Night Football',Other:'Other Games'};
+var SLOT_ORDER=['TUE','WED','TNF','FRI','SAT','Early','Late','SNF','MNF','Other'];
+var SLOT_NAME={TUE:'Tuesday',WED:'Wednesday',TNF:'Thursday Night Football',FRI:'Friday',SAT:'Saturday',Early:'Sunday Early (1:00 PM ET)',Late:'Sunday Late (4:05 / 4:25 PM ET)',SNF:'Sunday Night Football',MNF:'Monday Night Football',Other:'Other Games'};
 var _nc=window._plpNFLCache||[];
 
 var h='<div style="padding:8px">';
@@ -9140,14 +9143,8 @@ return'<div style="text-align:center;padding:8px;margin:8px 0;background:rgba(13
 /* --- Game Time Slot Detection (UTC-aware for ET kickoffs) --- */
 function getNFLSlot(dateStr){
 if(!dateStr)return{label:'',cls:'',badge:''};
-var d=new Date(dateStr);
-/* Convert UTC to Eastern (ET = UTC-4 during DST, UTC-5 standard) */
-/* NFL regular season is mostly during EDT (UTC-4) through Nov, then EST (UTC-5) */
-var month=d.getUTCMonth();
-var etOffset=(month>=10)?5:4;
-var etHr=d.getUTCHours()-etOffset;
-var etDay=d.getUTCDay();
-if(etHr<0){etHr+=24;etDay=(etDay+6)%7;}
+var _t=_plpETParts(dateStr);if(!_t)return{label:'',cls:'',badge:''};/* v513: real Eastern time */
+var etHr=_t.hr,etDay=_t.day;
 
 /* Thursday = TNF */
 if(etDay===4)return{label:'TNF',cls:'slot-tnf',badge:'<span style="background:#ffd54f;color:#000;font-size:9px;font-weight:800;padding:1px 5px;border-radius:3px;margin-left:4px">TNF</span>'};
@@ -9163,6 +9160,7 @@ return{label:'Early',cls:'slot-early',badge:'<span style="background:#66bb6a;col
 }
 /* Friday (rare international games) */
 if(etDay===5)return{label:'FRI',cls:'slot-fri',badge:'<span style="background:#ef6c00;color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:3px;margin-left:4px">FRI</span>'};
+if(etDay===2||etDay===3){var _l=etDay===2?'TUE':'WED';return{label:_l,cls:'slot-'+_l.toLowerCase(),badge:'<span style="background:#8d6e63;color:#fff;font-size:9px;font-weight:800;padding:1px 5px;border-radius:3px;margin-left:4px">'+_l+'</span>'};}
 return{label:'',cls:'',badge:''};
 }
 
@@ -10405,7 +10403,7 @@ o.ouTxt=((e&&e.bl&&e.bl.ouPk)||g.bl.ouPk||'')+' '+((e&&e.bl&&e.bl.ouLine)||g.bl.
 o.mlOdds=_plpOddsA(o.wp);
 if(e&&e.hSc!=null&&e.aSc!=null){o.hSc=e.hSc;o.aSc=e.aSc;}
 o.rML=e&&e.w!==null&&e.w!==undefined?(e.w?'W':'L'):null;
-o.rSP=e&&e.bl?_plpR(e.bl.spW,false):null;
+o.rSP=e&&e.bl?(e.bl.spP?'P':_plpR(e.bl.spW,false)):null;
 o.rOU=e&&e.bl?_plpR(e.bl.ouW,true):null;
 if(e&&e.w!==null&&e.w!==undefined&&e.bl&&e.bl.ouP)o.rOU='P';
 o.final=o.st==='final'||(e&&e.w!==null&&e.w!==undefined);
@@ -10770,8 +10768,8 @@ if(!el||el.querySelector('details.plp-slot'))return;
 var games=Array.prototype.filter.call(el.querySelectorAll('details.plp-sgp-game'),function(d){return !!d.querySelector('.plp-share-btn[data-game]');});
 if(games.length<2)return;
 var gm={};(window._plpNFLCache||[]).forEach(function(g){if(g&&g.gpk)gm[g.gpk]=g;});
-var ORDER=['TNF','FRI','SAT','Early','Late','SNF','MNF','Other'];
-var NAME={TNF:'Thursday Night Football',FRI:'Friday',SAT:'Saturday',Early:'Sunday Early (1:00 PM ET)',Late:'Sunday Late (4:05 / 4:25 PM ET)',SNF:'Sunday Night Football',MNF:'Monday Night Football',Other:'Other Games'};
+var ORDER=['TUE','WED','TNF','FRI','SAT','Early','Late','SNF','MNF','Other'];
+var NAME={TUE:'Tuesday',WED:'Wednesday',TNF:'Thursday Night Football',FRI:'Friday',SAT:'Saturday',Early:'Sunday Early (1:00 PM ET)',Late:'Sunday Late (4:05 / 4:25 PM ET)',SNF:'Sunday Night Football',MNF:'Monday Night Football',Other:'Other Games'};
 var grp={};
 games.forEach(function(d){var gpk=d.querySelector('.plp-share-btn[data-game]').getAttribute('data-game'),g=gm[gpk],sl='Other';
 try{var o=getNFLSlot(g&&g.pg&&g.pg.date);if(o&&o.label)sl=o.label;}catch(e){}
@@ -11201,7 +11199,7 @@ var trk=sport==='nba'?(typeof nbaTrk!=='undefined'&&nbaTrk):(typeof nflTrk!=='un
 (PT.d.p||[]).forEach(function(x){if(x.gpk&&x.date)dt[x.gpk]=x.date;});
 var lst=sport==='nba'?(window._plpNBAGamesForDigest||[]):(window._plpNFLCache||[]);lst.forEach(function(g){if(g.pg&&g.pg.date)dt[g.gpk]=g.pg.date;});
 var games=((trk&&trk.d&&trk.d.p)||[]).filter(function(e){return e.w!==null&&e.w!==undefined&&_plpDK(dt[e.g]||e.ts)===dayKey;}).map(function(e){
-return {a:e.aT,h:e.hT,pk:e.pk,aSc:e.aSc,hSc:e.hSc,ml:e.w?'W':'L',sp:e.bl?_plpR(e.bl.spW,false):null,ou:e.bl?(e.bl.ouP?'P':_plpR(e.bl.ouW,true)):null,date:dt[e.g]||e.ts};}).sort(function(a,b){return new Date(a.date)-new Date(b.date);});
+return {a:e.aT,h:e.hT,pk:e.pk,aSc:e.aSc,hSc:e.hSc,ml:e.w?'W':'L',sp:e.bl?(e.bl.spP?'P':_plpR(e.bl.spW,false)):null,ou:e.bl?(e.bl.ouP?'P':_plpR(e.bl.ouW,true)):null,date:dt[e.g]||e.ts};}).sort(function(a,b){return new Date(a.date)-new Date(b.date);});
 var rec={ML:[0,0],SP:[0,0],OU:[0,0]};games.forEach(function(g){[['ML',g.ml],['SP',g.sp],['OU',g.ou]].forEach(function(t){if(t[1]==='W')rec[t[0]][0]++;else if(t[1]==='L')rec[t[0]][1]++;});});
 var pars=(PT.d.p||[]).filter(function(x){return x.sport===sport&&x.res&&_plpDK(x.date)===dayKey;});
 var pr={W:0,L:0,V:0},lg={W:0,L:0};pars.forEach(function(x){pr[x.res]=(pr[x.res]||0)+1;(x.legs||[]).forEach(function(l){if(l.r==='W')lg.W++;else if(l.r==='L')lg.L++;});});
@@ -12044,6 +12042,33 @@ var L=[];[[g.hD,g.hI.a],[g.aD,g.aI.a]].forEach(function(x){var q=x[0]&&x[0]._qbC
 if(!L.length)return;var gt=card.querySelector(':scope > .gt');
 var h='<div class="plp-qbchg" style="margin:2px 0 6px;padding:5px 8px;border:1px solid rgba(255,167,38,.45);border-radius:8px;background:rgba(255,167,38,.07);font-size:9px;color:#ffcc80;line-height:1.5">\uD83D\uDD04 <b style="color:#ffa726">QB change</b><br>'+L.join('<br>')+'</div>';
 if(gt)gt.insertAdjacentHTML('afterend',h);else card.insertAdjacentHTML('afterbegin',h);});}catch(e){}},1500);
+
+
+/* ===== v514: NO SPREAD PUSHES - every saved NFL whole-number spread moves 0.5 away from zero (+4 -> +4.5), then is re-graded ===== */
+(function(){try{var n=0,fx=0;(nflTrk.d.p||[]).forEach(function(e){var b=e.bl;if(!b||b.spread==null)return;var sp=Number(b.spread);
+var started=e.hSc!=null||(e.w!==null&&e.w!==undefined)||b.spW!==undefined||b.spP;
+if(!started)return;/* unstarted games re-sync from the new line when the NFL tab loads */
+if(b._v514)return;b._v514=1;
+if(sp%1!==0){/* v512 half-point lines on graded games keep their line */return;}
+var ns=sp===0?(e.pk===e.hT?-0.5:0.5):(sp>0?sp+0.5:sp-0.5);b.spread=ns;
+b.spTxt=(ns>0?'+':'')+ns.toFixed(1)+' '+(e.hT||'');n++;
+if(e.hSc!=null&&e.aSc!=null){var cv=(e.hSc-e.aSc)+ns,was=b.spW;b.spW=cv>0;b.spP=false;if(was!==b.spW)fx++;}});
+if(n){nflTrk.save();console.log('NFL v514: moved '+n+' spreads to half points, '+fx+' push(es) re-graded');}}catch(e){console.log('v514 spread update failed',e.message);}})();
+/* ===== v511: NFL SPREAD PUSH - mark games already graded as a push (margin exactly on the line) ===== */
+(function(){try{var n=0;(nflTrk.d.p||[]).forEach(function(e){var b=e.bl;if(!b||e.hSc==null||e.aSc==null||b.spread==null||b.spP)return;
+if((e.hSc-e.aSc)+Number(b.spread)===0){b.spW=null;b.spP=true;n++;}});if(n){nflTrk.save();console.log('NFL: marked '+n+' spread push(es)');}}catch(e){}})();
+
+
+/* ===== v512: move saved whole-number spreads to the half-point line, only for games that haven't started or been graded ===== */
+function plpNFLHalfSync(gpk,bl,pg){
+var e=nflTrk.d.p.find(function(x){return x.g===gpk;});if(!e||!e.bl||!bl||bl.spread==null)return;
+if(e.hSc!=null||(e.w!==null&&e.w!==undefined)||e.bl.spW!==undefined)return;
+var st=String(pg.status||'').toLowerCase(),t=new Date(pg.date).getTime()||0;if(st==='live'||st==='final'||(t&&t<=Date.now()))return;
+if(e.bl.spread===bl.spread)return;/* v514: also re-sync lines saved with the v512 rule */
+e.bl.spread=bl.spread;e.bl.spTxt=bl.spTxt;nflTrk.save();}
+
+
+
 
 </script>
 </body>
