@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v507</title>
+<title>PlutoLil Picks v510</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -332,7 +332,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v507</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v510</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -388,7 +388,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v507'; /* shown in the header + browser tab */
+var PLP_VERSION='v510'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -2231,12 +2231,14 @@ if(k.toLowerCase().indexOf(hI.n.toLowerCase())>=0||k.toLowerCase().indexOf(aI.n.
 var vegasOdds=nflVegas[vKey]||null;
 var vegasData={total:vegasOdds&&vegasOdds.dk&&vegasOdds.dk.total?vegasOdds.dk.total:(vegasOdds&&vegasOdds.fd&&vegasOdds.fd.total?vegasOdds.fd.total:null),wx:wx?wx.current_weather:null};
 
+try{var _qbSt=String(pg.status||'').toLowerCase();if(_qbSt!=='final')await Promise.all([plpNFLQBAdjust(pg.hId,hD),plpNFLQBAdjust(pg.aId,aD)]);}catch(e){console.log('QB change check failed',e.message);}/* v509 */
 var pred=nflPredict(hD,aD,{hId:pg.hId,aId:pg.aId,wx:wx});
 var bl=nflBetLines(pred,hD,aD,pg.hId,pg.aId,vegasData);
 
 var gpk='nfl_'+pg.id;
 var pick=pred.hp>=0.5?hI.a:aI.a;
 nflTrk.add(gpk,pick,hI.a,aI.a,pred.conf,bl);
+try{plpNFLQBTrkSync(gpk,pick,pred.conf,bl,pg,hD,aD);}catch(e){}/* v509 */
 
 if(pg.status==='final'){
 if(nflTrk.score(gpk,pg.hScore,pg.aScore)){
@@ -11938,6 +11940,110 @@ b.addEventListener('click',function(){if(pn.style.display==='block'){pn.style.di
 pn.style.display='block';pn.innerHTML='<div class="ld"><div class="spin"></div> Loading live parlays...</div>';plpLParLoad(pn,sp,gpk);
 clearInterval(pn._t);pn._t=setInterval(function(){if(!document.body.contains(pn)||pn.style.display==='none'){clearInterval(pn._t);return;}plpLParLoad(pn,sp,gpk);},30000);});});}
 setInterval(function(){try{plpLParDecorate();}catch(e){console.log('live parlays button failed',e.message);}},1500);
+
+
+/* ===== v508: ANYTIME TD + FIRST TD results on NFL game cards (✓ hit / ✗ miss / … live) ===== */
+function _plpTDN(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[.'’]/g,'').replace(/\b(jr|sr|ii|iii|iv|v)\b/g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();}
+function _plpTDInfo(raw){
+var tds={},first=null,firstTxt='';
+((raw&&raw.boxscore&&raw.boxscore.players)||[]).forEach(function(tb){(tb.statistics||[]).forEach(function(cat){
+if(cat.name==='passing')return;/* passing TDs don't count for Anytime TD */
+var lb=(cat.labels||[]).map(function(x){return String(x).toUpperCase();}),ix=lb.indexOf('TD');if(ix<0)return;
+(cat.athletes||[]).forEach(function(a){var v=parseFloat((a.stats||[])[ix])||0;if(v>0){var n=_plpTDN(a.athlete&&a.athlete.displayName);if(n)tds[n]=(tds[n]||0)+v;}});});});
+var sp=(raw&&raw.scoringPlays)||[];
+for(var i=0;i<sp.length;i++){var p=sp[i],ab=String((p.type&&(p.type.abbreviation||p.type.text))||''),tx=String(p.text||'');
+if(!/^TD$|touchdown/i.test(ab)&&!/touchdown/i.test(tx))continue;
+var m=tx.match(/^(.+?)\s+\d+\s+(Yd|Yard)/i)||tx.match(/^(.+?)\s+(\d+\s+)?(yd|yard|pass|run|fumble|interception|kick|punt)/i);
+if(m){first=_plpTDN(m[1]);firstTxt=tx;}break;}
+return {tds:tds,first:first,firstTxt:firstTxt,any:sp.length>0};}
+function _plpTDMatch(name,map){var n=_plpTDN(name);if(!n)return 0;if(map[n])return map[n];
+var ks=Object.keys(map),last=n.split(' ').slice(-1)[0],fi=n.charAt(0);
+for(var i=0;i<ks.length;i++){var k=ks[i],p=k.split(' ');if(p.slice(-1)[0]===last&&k.charAt(0)===fi)return map[k];}return 0;}
+async function plpTDMarkCard(card){
+var gpk=card.getAttribute('data-gpk');if(!gpk)return;
+var tables=Array.prototype.filter.call(card.querySelectorAll('table'),function(t){var tt=t.previousElementSibling;return tt&&/(Anytime|First) TD Scorers/.test(tt.textContent)&&t.offsetParent!==null;});
+if(!tables.length)return;
+var g=_plpLiveGames('nfl')[gpk],pg=(g&&g.pg)||{},st=String(pg.status||'').toLowerCase(),t=new Date(pg.date).getTime()||0;
+if(!(st==='live'||st==='final'||(t&&t<=Date.now())))return;/* not started: nothing to mark */
+var lv=await _plpLiveFetch('nfl',gpk),raw=(window._plpLiveRaw||{})[gpk];if(!lv||!raw)return;
+var I=_plpTDInfo(raw),post=lv.state==='post';
+tables.forEach(function(tb){var isFirst=/First TD/.test(tb.previousElementSibling.textContent),hit=0,n=0;
+var rows=tb.querySelectorAll('tr');
+rows.forEach(function(r,ri){var cell=r.querySelector('.plp-td-res');
+if(ri===0){if(!cell){var th=document.createElement('td');th.className='plp-td-res';th.style.cssText='text-align:center';th.textContent='Result';r.appendChild(th);}return;}
+var nm=(r.children[1]&&r.children[1].textContent||'').replace(/\u2605/g,'').trim(),res;n++;
+if(isFirst){if(I.first){var me=_plpTDMatch(nm,(function(){var o={};o[I.first]=1;return o;})());res=me?['\u2713 1st','#66bb6a']:['\u2717','#ef5350'];if(me)hit++;}
+else res=post?['\u2717','#ef5350']:['\u2026','#888'];}
+else{var c=_plpTDMatch(nm,I.tds);if(c){res=['\u2713'+(c>1?' x'+c:''),'#66bb6a'];hit++;}else res=post?['\u2717','#ef5350']:['\u2026','#888'];}
+if(!cell){cell=document.createElement('td');cell.className='plp-td-res';cell.style.cssText='text-align:center;font-weight:900;white-space:nowrap';r.appendChild(cell);}
+cell.textContent=res[0];cell.style.color=res[1];
+r.style.background=res[1]==='#66bb6a'?'rgba(102,187,106,.10)':(post&&res[1]==='#ef5350'?'rgba(239,83,80,.04)':'');
+r.children[1].style.textDecoration=(post&&res[1]==='#ef5350')?'line-through':'';});
+var sm=tb.nextElementSibling;if(!sm||!sm.classList||!sm.classList.contains('plp-td-sum')){sm=document.createElement('div');sm.className='plp-td-sum';sm.style.cssText='font-size:8px;margin:3px 0 6px';tb.insertAdjacentElement('afterend',sm);}
+sm.style.color=hit?'#66bb6a':'#888';
+sm.textContent=isFirst?(I.first?'First TD: '+(I.firstTxt||I.first)+(hit?' \u2713':' (not on this list)'):(post?'No touchdown scored.':'\u23F3 No touchdown yet')):((post?'FINAL':'\uD83D\uDD34 LIVE')+' \u00B7 '+hit+' of '+n+' scored a TD');});}
+function plpTDMarkAll(force){var el=document.getElementById('tp-gm');if(!el||SPORT!=='nfl')return;
+el.querySelectorAll('.gc[data-gpk^="nfl_"]').forEach(function(card){
+var vis=Array.prototype.some.call(card.querySelectorAll('table'),function(t){var tt=t.previousElementSibling;return tt&&/(Anytime|First) TD Scorers/.test(tt.textContent)&&t.offsetParent!==null;});
+if(!vis)return;var fresh=Array.prototype.some.call(card.querySelectorAll('table'),function(t){var tt=t.previousElementSibling;return tt&&/(Anytime|First) TD Scorers/.test(tt.textContent)&&!t.querySelector('.plp-td-res');});
+if(force||fresh)plpTDMarkCard(card).catch(function(e){console.log('TD results failed',e.message);});});}
+setInterval(function(){try{plpTDMarkAll(false);}catch(e){}},1500);/* mark right after a TD panel opens */
+setInterval(function(){try{plpTDMarkAll(true);}catch(e){}},45000);/* refresh while games are live */
+
+
+/* ===== v509: QB CHANGE ADJUSTMENT in the NFL model ===== */
+/* If today's starting QB is not the QB who started most of the team's games, the team's offense numbers lean on the games
+   played without that QB (or a fixed backup penalty if there are none yet). Defense is barely touched. Picks change for those games. */
+function _plpTO(p,ms){return Promise.race([p,new Promise(function(r){setTimeout(function(){r('__timeout');},ms);})]);}
+window._plpQBAdj=window._plpQBAdj||{};
+async function plpNFLQBAdjust(tid,D){
+if(!tid||!D||D._failed||D._qbChecked)return;D._qbChecked=1;
+var logs=await _plpTO(plpNFLGameLogs(tid),7000);if(!logs||logs==='__timeout')return;
+var ok={};try{var o=await _plpTO(plpNFLRosterOK(tid),4000);if(o&&o!=='__timeout')ok=o;}catch(e){}
+var cur=await _plpTO(plpNFLStartQB(tid,logs,ok),6000);if(!cur||cur==='__timeout')return;cur=String(cur);
+var T=(typeof NFLGLStore!=='undefined'&&NFLGLStore['t'+tid])||null;if(!T)return;
+/* who started each game = QB with the most pass attempts (10+) */
+var st={};Object.keys(T.players).forEach(function(pid){var P=T.players[pid];Object.keys(P.games||{}).forEach(function(gid){var a=P.games[gid].att||0;if(a>=10&&(!st[gid]||a>st[gid].a))st[gid]={pid:String(pid),a:a};});});
+var cnt={};Object.keys(st).forEach(function(gid){cnt[st[gid].pid]=(cnt[st[gid].pid]||0)+1;});
+var prim=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a];})[0];
+if(!prim||prim===cur||cnt[prim]<3)return;
+/* v510: QBs with no game logs yet (new starter) get their name from the roster, then ESPN's athlete page */
+var _rn={};try{var _r=await _plpTO(fetchNFLRoster(tid),4000);if(_r&&_r!=='__timeout')['qb','rb','wr','te'].forEach(function(k){(_r[k]||[]).forEach(function(p){if(p.id&&p.name)_rn[String(p.id)]=p.name;});});}catch(e){}
+var _need=[prim,cur].filter(function(pid){return !(T.players[pid]&&T.players[pid].name)&&!_rn[pid];});
+for(var _i=0;_i<_need.length;_i++){try{var _a=await _plpTO(fetch('https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/athletes/'+_need[_i]).then(function(r){return r.json();}),4000);if(_a&&_a!=='__timeout'&&(_a.displayName||_a.fullName))_rn[_need[_i]]=_a.displayName||_a.fullName;}catch(e){}}
+var nm=function(pid){var P=T.players[pid];return (P&&P.name)||_rn[String(pid)]||'the backup QB';};
+/* per-game team scores from the schedule */
+var sc={};try{var sd=await _plpTO(fetch('https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/teams/'+tid+'/schedule').then(function(r){return r.json();}),5000);
+(sd&&sd.events||[]).forEach(function(ev){var c=ev.competitions&&ev.competitions[0];if(!c)return;var me=null,op=null;(c.competitors||[]).forEach(function(x){if(String(x.team&&x.team.id)===String(tid))me=x;else op=x;});
+if(!me||!op||me.winner===undefined&&op.winner===undefined)return;var v=function(x){return x.score?(x.score.value!=null?x.score.value:parseInt(x.score.displayValue)||0):0;};sc[ev.id]={pf:v(me),pa:v(op)};});}catch(e){}
+var wo=Object.keys(st).filter(function(gid){return st[gid].pid!==prim&&sc[gid];});
+var n0=wo.length,pf0=0,pa0=0;wo.forEach(function(gid){pf0+=sc[gid].pf;pa0+=sc[gid].pa;});
+var gp=(D.w||0)+(D.l||0)||Object.keys(sc).length||1,old={ppg:D.ppg,papg:D.papg,passYpg:D.passYpg,ypg:D.ypg};
+var w=n0/(n0+2),PEN=3.5;
+D.ppg=n0?w*(pf0/n0)+(1-w)*(D.ppg-PEN):D.ppg-PEN;
+if(n0)D.papg=D.papg*(1-w*0.5)+(pa0/n0)*(w*0.5);
+/* passing: the new starter's own average when he has 2+ starts, else a backup penalty */
+var cs=Object.keys(st).filter(function(gid){return st[gid].pid===cur;}),P=T.players[cur];
+var cpy=null;if(P&&cs.length>=2){var t=0;cs.forEach(function(gid){t+=(P.games[gid]&&P.games[gid].passYds)||0;});cpy=t/cs.length;}
+var dPass=cpy!=null?(cpy-(D.passYpg||220))*(cs.length/(cs.length+2)):-25;
+D.passYpg=Math.max(120,(D.passYpg||220)+dPass);D.ypg=Math.max(220,(D.ypg||340)+dPass);
+D.pdiff=(D.ppg-D.papg)*gp;D.dvoa=Math.max(-0.5,Math.min(0.5,D.pdiff/(gp*10)));
+D._qbChg={from:nm(prim),to:nm(cur),fromStarts:cnt[prim],n0:n0,dPpg:+(D.ppg-old.ppg).toFixed(1),dPapg:+(D.papg-old.papg).toFixed(1)};
+window._plpQBAdj[tid]=D._qbChg;
+console.log('QB CHANGE: team '+tid+' '+D._qbChg.to+' starting for '+D._qbChg.from+' \u00B7 '+n0+' games without him \u00B7 ppg '+old.ppg.toFixed(1)+' \u2192 '+D.ppg.toFixed(1));}
+function plpNFLQBTrkSync(gpk,pick,conf,bl,pg,hD,aD){
+if(!(hD&&hD._qbChg)&&!(aD&&aD._qbChg))return;
+var e=nflTrk.d.p.find(function(x){return x.g===gpk;});if(!e||(e.w!==null&&e.w!==undefined)||e.hSc!=null)return;
+var st=String(pg.status||'').toLowerCase(),t=new Date(pg.date).getTime()||0;if(st==='live'||st==='final'||(t&&t<=Date.now()))return;/* never change a pick after kickoff */
+if(e.pk===pick&&e.bl&&bl&&e.bl.spread===bl.spread&&e.bl.ouPk===bl.ouPk&&e.bl.modelTotal===bl.modelTotal)return;
+e.pk=pick;e.c=conf;e.bl=bl;e._qb509=1;nflTrk.save();}
+/* card badge */
+setInterval(function(){try{if(SPORT!=='nfl')return;(window._plpNFLCache||[]).forEach(function(g){
+var card=document.querySelector('#tp-gm .gc[data-gpk="'+g.gpk+'"]');if(!card)return;var _ob=card.querySelector('.plp-qbchg');if(_ob){if(_ob.textContent.indexOf('?')<0)return;_ob.remove();}
+var L=[];[[g.hD,g.hI.a],[g.aD,g.aI.a]].forEach(function(x){var q=x[0]&&x[0]._qbChg;if(q)L.push('<b>'+x[1]+'</b>: '+q.to+' starting for '+q.from+' \u00B7 '+(q.n0?'model uses '+q.n0+' game'+(q.n0===1?'':'s')+' without him':'no games without him yet, backup penalty')+' (offense '+(q.dPpg>0?'+':'')+q.dPpg+' pts/g)');});
+if(!L.length)return;var gt=card.querySelector(':scope > .gt');
+var h='<div class="plp-qbchg" style="margin:2px 0 6px;padding:5px 8px;border:1px solid rgba(255,167,38,.45);border-radius:8px;background:rgba(255,167,38,.07);font-size:9px;color:#ffcc80;line-height:1.5">\uD83D\uDD04 <b style="color:#ffa726">QB change</b><br>'+L.join('<br>')+'</div>';
+if(gt)gt.insertAdjacentHTML('afterend',h);else card.insertAdjacentHTML('afterbegin',h);});}catch(e){}},1500);
 
 </script>
 </body>
