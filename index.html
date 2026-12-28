@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v551</title>
+<title>PlutoLil Picks v552</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -334,7 +334,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v551</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v552</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -390,7 +390,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v551'; /* shown in the header + browser tab */
+var PLP_VERSION='v552'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -11507,7 +11507,7 @@ h+='<div style="min-width:0"><div><span style="font-size:8px;font-weight:900;col
 h+='<div style="font-size:9px;color:#888;margin-top:2px">'+p.m+(tm?' \u00B7 '+tm:'')+(p.sub?' \u00B7 '+p.sub:'')+'</div></div>';
 h+='<div style="text-align:right;white-space:nowrap"><div style="font-size:11px;font-weight:900;color:'+p.tier[1]+'">'+p.tier[0]+' '+p.sc+'</div><div class="plp-bb-st" data-k="'+k+'" style="font-size:9px;margin-top:2px">'+_plpBBLive(sport,p)+'</div></div></div>';});
 h+='<div style="font-size:8px;color:#666;text-align:center;margin-top:6px">Tap a pick to open its game card. Strength: SMASH 70+ \u00B7 GOOD 45-69 (same cutoffs as the game cards).</div></div>';
-el.innerHTML=h;window._plpBBAll=all;_plpBBBind(sport);}
+el.innerHTML=h;window._plpBBAll=all;window._plpBBShown=picks;window._plpBBF=f;_plpBBBind(sport);}
 function _plpBBBind(sport){var el=document.getElementById('tp-bb');
 el.querySelectorAll('.plp-bb-chip').forEach(function(b){b.addEventListener('click',function(){localStorage.setItem('plp_bb_f_'+sport,this.getAttribute('data-f'));plpBBRender();});});
 el.querySelectorAll('.plp-bb-row').forEach(function(r){r.addEventListener('click',function(){var gpk=this.getAttribute('data-gpk'),t=document.querySelector('.tab[data-t="gm"]');if(t)t.click();
@@ -11521,15 +11521,15 @@ for(var i=0;i<all.length;i++){var p=all[i],st=String(p.o.st||'').toLowerCase(),t
 if(done[p.gpk]||p.res||st==='final'||t>now||now-t>6*3600000)continue;done[p.gpk]=1;try{await _plpLiveFetch(sport,p.gpk);}catch(e){}}
 el.querySelectorAll('.plp-bb-st').forEach(function(x){var p=all[+x.getAttribute('data-k')];if(p)x.innerHTML=_plpBBLive(sport,p);});}
 function plpShareBB(sport){
-var all=window._plpBBAll||[];if(!all.length){alert('No best bets to share.');return;}
-var items=all.slice(0,12),W=900,P=48,F='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',RH=64,user=(typeof PLPAuth!=='undefined'&&PLPAuth.current)?PLPAuth.current():null;
-var H=8+P+70+44+(user?34:0)+20+items.length*RH+70+P+8,cv=document.createElement('canvas'),sc=2;cv.width=W*sc;cv.height=H*sc;var c=cv.getContext('2d');c.scale(sc,sc);
+var all=window._plpBBAll||[],f=window._plpBBF||'All',shown=(f==='All'?all:(window._plpBBShown||all));if(!shown.length){alert('No best bets to share.');return;}/* v552: share every bet on screen */
+var items=shown.slice(),W=900,P=48,F='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',RH=64,user=(typeof PLPAuth!=='undefined'&&PLPAuth.current)?PLPAuth.current():null;
+var H=8+P+70+44+(user?34:0)+20+items.length*RH+70+P+8,cv=document.createElement('canvas'),sc=Math.min(2,Math.sqrt(16000000/(W*H)));if(H*sc>32000)sc=32000/H;cv.width=Math.floor(W*sc);cv.height=Math.floor(H*sc);var c=cv.getContext('2d');c.scale(sc,sc);
 c.fillStyle='#05050d';c.fillRect(0,0,W,H);var g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#0a0a1a');g.addColorStop(.5,'#0d1b2a');g.addColorStop(1,'#0a0a1a');
 _plpRR(c,8,8,W-16,H-16,28);c.fillStyle=g;c.fill();c.lineWidth=4;c.strokeStyle='#89CFF0';c.stroke();
 var y=8+P,dl=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
 c.textAlign='left';c.font='900 44px '+F;c.fillStyle='#89CFF0';c.fillText('PL',P,y+44);var w1=c.measureText('PL').width;c.fillStyle='#ffd54f';c.fillText('P',P+w1,y+44);var w2=c.measureText('P').width;
 c.font='800 22px '+F;c.fillStyle='#e0e0e0';c.fillText('PLUTOLIL PICKS',P+w1+w2+16,y+38);c.font='600 20px '+F;c.fillStyle='#888';c.textAlign='right';c.fillText(dl,W-P,y+38);c.textAlign='left';
-y+=70;c.font='900 28px '+F;c.fillStyle='#ffd54f';c.fillText('\u2B50 BEST BETS \u00B7 '+(sport==='nba'?'\uD83C\uDFC0 NBA':'\uD83C\uDFC8 NFL'),P,y+28);y+=44;
+y+=70;c.font='900 28px '+F;c.fillStyle='#ffd54f';c.fillText('\u2B50 BEST BETS \u00B7 '+(sport==='nba'?'\uD83C\uDFC0 NBA':'\uD83C\uDFC8 NFL')+' \u00B7 '+items.length+(f!=='All'?' \u00B7 '+(f==='SMASH'?'SMASH only':f):''),P,y+28);y+=44;
 if(user){c.font='600 18px '+F;c.fillStyle='#bb86fc';c.fillText('Posted by @'+user,P,y+20);y+=34;}y+=20;
 items.forEach(function(p,i){c.fillStyle='rgba(137,207,240,.12)';c.fillRect(P,y,W-2*P,1);
 c.font='900 22px '+F;c.fillStyle=i===0?'#ffd54f':'#fff';c.fillText((i===0?'\u2B50 ':(i+1)+'. ')+p.pick,P,y+30);
@@ -11538,7 +11538,7 @@ c.textAlign='right';c.font='900 20px '+F;c.fillStyle=p.tier[1];c.fillText(p.tier
 if(p.res){c.font='800 16px '+F;c.fillStyle=p.res==='W'?'#66bb6a':(p.res==='L'?'#ef5350':'#888');c.fillText(p.res==='W'?'\u2713 HIT':(p.res==='L'?'\u2717 MISS':'PUSH'),W-P,y+52);}
 c.textAlign='left';y+=RH;});
 c.textAlign='center';c.font='600 15px '+F;c.fillStyle='#666';c.fillText('PlutoLil Picks \u00B7 model picks, not betting advice',W/2,H-8-P/2);
-plpShowShareImage(cv,'plutolil-'+sport+'-best-bets.png','Top '+items.length+' of '+all.length+' best bets.','PlutoLil Picks - Best Bets');}
+plpShowShareImage(cv,'plutolil-'+sport+'-best-bets.png',items.length+' best bets'+(f!=='All'?' ('+f+' filter)':'')+'. Pinch to zoom on big slates.','PlutoLil Picks - Best Bets');}
 (function(){var _o=renderBestBets;renderBestBets=function(){if(SPORT!=='nba'&&SPORT!=='nfl')return _o.apply(this,arguments);
 try{plpBBRender();setTimeout(plpBBLiveTick,200);}catch(e){console.log('best bets failed',e.message);return _o.apply(this,arguments);}};
 setInterval(function(){try{plpBBLiveTick();}catch(e){}},60000);})();
