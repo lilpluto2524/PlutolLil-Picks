@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v554</title>
+<title>PlutoLil Picks v556</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -311,6 +311,18 @@ body.light #plp-ps-box,.light #plp-ps-box{background:#f5f7fa!important}
 </head>
 <body>
 <script>
+/* ===== v555: ON-SCREEN ERROR LOG - catches errors + console warnings/logs so you can see them without the Console ===== */
+(function(){var L=window._plpLog=[],MAX=60;
+var push=function(type,msg){try{msg=String(msg||'');if(msg.length>400)msg=msg.slice(0,400)+'…';var t=new Date();L.unshift({t:t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'}),type:type,m:msg});if(L.length>MAX)L.pop();
+if(type==='error'){window._plpErrN=(window._plpErrN||0)+1;var b=document.getElementById('plp-bug-btn');if(b){b.textContent='\uD83D\uDC1E '+window._plpErrN;b.style.color='#ef5350';}}
+var p=document.getElementById('plp-bug-panel');if(p&&p.style.display!=='none'&&window.plpBugRender)window.plpBugRender();}catch(e){}};
+window._plpLogPush=push;
+window.addEventListener('error',function(e){push('error',(e.message||'Error')+(e.filename?' (line '+(e.lineno||'?')+')':''));});
+window.addEventListener('unhandledrejection',function(e){var r=e.reason;push('error','Unhandled: '+((r&&r.message)||r));});
+['error','warn','log'].forEach(function(k){var o=console[k];console[k]=function(){try{var a=Array.prototype.map.call(arguments,function(x){if(x instanceof Error)return x.message;if(typeof x==='object'){try{return JSON.stringify(x);}catch(e){return String(x);}}return String(x);}).join(' ');
+push(k==='log'?'info':k,a);}catch(e){}return o.apply(console,arguments);};});})();
+</script>
+<script>
 /* v554: these are filled in when games load; define them first so Best Bets can't crash */
 if(typeof window.nbaBestBets==='undefined')window.nbaBestBets=[];
 
@@ -337,7 +349,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v554</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v556</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -393,7 +405,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v554'; /* shown in the header + browser tab */
+var PLP_VERSION='v556'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -7278,7 +7290,8 @@ if(NBARosterCache[teamId])return NBARosterCache[teamId];
 try{
 var d=await fetch('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/'+teamId+'/roster').then(function(r){return r.json();});
 var roster={guards:[],forwards:[],centers:[],coach:''};
-if(d.coach&&d.coach.length)roster.coach=d.coach.firstName+' '+d.coach.lastName;
+var _co=Array.isArray(d.coach)?d.coach[0]:d.coach;/* v556: ESPN sends coach as a list */
+if(_co){var _cn=((_co.firstName||'')+' '+(_co.lastName||'')).trim()||_co.displayName||_co.fullName||'';if(_cn)roster.coach=_cn;}
 (d.athletes||[]).forEach(function(p){
 var pos=(p.position&&p.position.abbreviation)||'?';
 var entry={
@@ -7933,9 +7946,9 @@ var l10=ps?ps.l10:{ppg:0};
 var trend='—';var tColor='#888';
 if(ps&&ps.gp>=5){if(l5.ppg>szn.ppg+1){trend='↑';tColor='#4CAF50';}else if(l5.ppg<szn.ppg-1){trend='↓';tColor='#f44336';}}
 h+='<tr style="border-bottom:1px solid rgba(255,255,255,.03)">';
-h+='<td>'+p.jersey+'</td>';
-h+='<td style="font-weight:600">'+p.name+'</td>';
-h+='<td>'+p.pos+'</td>';
+h+='<td>'+(p.jersey!=null&&p.jersey!=='undefined'?p.jersey:'-')+'</td>';
+h+='<td style="font-weight:600">'+(p.name||'-')+'</td>';
+h+='<td>'+(p.pos||'-')+'</td>';/* v556 */
 h+='<td>'+szn.ppg.toFixed(1)+'</td>';
 h+='<td>'+szn.rpg.toFixed(1)+'</td>';
 h+='<td>'+szn.apg.toFixed(1)+'</td>';
@@ -12617,6 +12630,32 @@ setInterval(function(){try{var sp=SPORT==='nba'?'nba':(SPORT==='nfl'?'nfl':null)
 el.querySelectorAll(':scope > .no-data').forEach(function(x){if(el.querySelector('.plp-xg'))x.remove();});}catch(e){}},1000);
 (function(){if(typeof plpGenPanel!=='function')return;var _o=plpGenPanel;plpGenPanel=function(){var r=_o.apply(this,arguments);try{plpGenGrey();}catch(e){console.log('build options grey-out failed',e.message);}return r;};
 setInterval(function(){try{var b=document.getElementById('plp-gen');if(b&&!document.hidden&&!b.getAttribute('data-plp-g548')){b.setAttribute('data-plp-g548','1');plpGenGrey();}}catch(e){}},1500);})();
+
+
+/* ===== v555: 🐞 error log button + panel ===== */
+window.plpBugRender=function(){var p=document.getElementById('plp-bug-panel');if(!p)return;var f=p.getAttribute('data-f')||'error';
+var L=(window._plpLog||[]).filter(function(x){return f==='all'||(f==='error'?x.type==='error':(f==='warn'?x.type!=='info':true));});
+var clr={error:'#ef5350',warn:'#ffd54f',info:'#89CFF0'};
+var h='<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px"><b style="color:#89CFF0;font-size:12px">\uD83D\uDC1E App log \u00B7 '+(typeof PLP_VERSION!=='undefined'?PLP_VERSION:'')+'</b><span>'+
+[['error','Errors'],['warn','+ Warnings'],['all','Everything']].map(function(x){return '<button class="xb plp-bug-f" data-f="'+x[0]+'" style="margin-left:3px;'+(f===x[0]?'background:#89CFF0;color:#0a0a23;font-weight:900':'')+'">'+x[1]+'</button>';}).join('')+
+'</span></div>';
+if(!L.length)h+='<div style="font-size:11px;color:#66bb6a;padding:8px 0">\u2713 Nothing to show'+(f==='error'?' \u2014 no errors since the app opened.':'.')+'</div>';
+else h+='<div style="max-height:55vh;overflow:auto">'+L.map(function(x){return '<div style="font-size:10px;padding:4px 0;border-top:1px solid rgba(137,207,240,.08);word-break:break-word"><span style="color:#888">'+x.t+'</span> <b style="color:'+clr[x.type]+'">'+x.type.toUpperCase()+'</b> <span style="color:#e0e0e0">'+x.m.replace(/</g,'&lt;')+'</span></div>';}).join('')+'</div>';
+h+='<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px"><button class="xb" id="plp-bug-copy">\uD83D\uDCCB Copy</button><button class="xb" id="plp-bug-clr">Clear</button><button class="xb" id="plp-bug-x">Close</button></div>';
+p.innerHTML=h;
+p.querySelectorAll('.plp-bug-f').forEach(function(b){b.onclick=function(){p.setAttribute('data-f',this.getAttribute('data-f'));plpBugRender();};});
+document.getElementById('plp-bug-x').onclick=function(){p.style.display='none';};
+document.getElementById('plp-bug-clr').onclick=function(){window._plpLog.length=0;window._plpErrN=0;var b=document.getElementById('plp-bug-btn');if(b){b.textContent='\uD83D\uDC1E';b.style.color='';}plpBugRender();};
+document.getElementById('plp-bug-copy').onclick=function(){var t=(typeof PLP_VERSION!=='undefined'?PLP_VERSION:'')+'\n'+L.map(function(x){return x.t+' '+x.type.toUpperCase()+' '+x.m;}).join('\n');
+var done=function(){var c=document.getElementById('plp-bug-copy');if(c)c.textContent='Copied \u2713';};
+try{navigator.clipboard.writeText(t).then(done,function(){prompt('Copy this:',t);});}catch(e){prompt('Copy this:',t);}};};
+(function(){var v=document.getElementById('plp-ver');if(!v||document.getElementById('plp-bug-btn'))return;
+v.insertAdjacentHTML('afterend',' <span id="plp-bug-btn" title="App log" style="cursor:pointer;font-size:12px;margin-left:4px">\uD83D\uDC1E'+(window._plpErrN?' '+window._plpErrN:'')+'</span>');
+if(window._plpErrN)document.getElementById('plp-bug-btn').style.color='#ef5350';
+var p=document.createElement('div');p.id='plp-bug-panel';p.setAttribute('data-f','error');
+p.style.cssText='display:none;position:fixed;left:8px;right:8px;top:50px;z-index:17000;max-width:620px;margin:0 auto;background:#0d1b2a;border:1px solid rgba(137,207,240,.4);border-radius:12px;padding:10px;box-shadow:0 8px 30px rgba(0,0,0,.6)';
+document.body.appendChild(p);
+document.getElementById('plp-bug-btn').addEventListener('click',function(ev){ev.stopPropagation();if(p.style.display==='none'){p.style.display='block';plpBugRender();}else p.style.display='none';});})();
 
 </script>
 </body>
