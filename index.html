@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v556</title>
+<title>PlutoLil Picks v558</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -349,7 +349,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v556</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v558</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -405,7 +405,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v556'; /* shown in the header + browser tab */
+var PLP_VERSION='v558'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -12656,6 +12656,81 @@ var p=document.createElement('div');p.id='plp-bug-panel';p.setAttribute('data-f'
 p.style.cssText='display:none;position:fixed;left:8px;right:8px;top:50px;z-index:17000;max-width:620px;margin:0 auto;background:#0d1b2a;border:1px solid rgba(137,207,240,.4);border-radius:12px;padding:10px;box-shadow:0 8px 30px rgba(0,0,0,.6)';
 document.body.appendChild(p);
 document.getElementById('plp-bug-btn').addEventListener('click',function(ev){ev.stopPropagation();if(p.style.display==='none'){p.style.display='block';plpBugRender();}else p.style.display='none';});})();
+
+
+/* ===== v557: VEGAS LINE on NFL cards (ESPN / DraftKings) - DISPLAY ONLY, locked 5 min before kickoff ===== */
+/* Nothing here is used for picks, grading, Best Bets or parlays. */
+function _plpVLLoad(){try{return JSON.parse(localStorage.getItem('plp_vegas_nfl')||'{}')||{};}catch(e){return {};}}
+function _plpVLSave(m){try{var now=Date.now();Object.keys(m).forEach(function(k){if(now-(m[k].kick||0)>10*86400000)delete m[k];});localStorage.setItem('plp_vegas_nfl',JSON.stringify(m));}catch(e){}}
+function _plpVLOdds(side){if(!side)return null;var x=side.close||side.current||side.open;return x&&x.odds!=null?String(x.odds):null;}
+window._plpVLT=0;
+async function plpVegasFetch(){
+if(Date.now()-window._plpVLT<5*60000)return;window._plpVLT=Date.now();
+try{var wk=(typeof NFL_WEEK!=='undefined'&&NFL_WEEK)?NFL_WEEK:'';
+var d=await fetch('https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard'+(wk?'?week='+wk+'&seasontype=2':'')).then(function(r){return r.json();});
+var M=_plpVLLoad(),now=Date.now(),n=0;
+(d.events||[]).forEach(function(ev){var c=ev.competitions&&ev.competitions[0];if(!c)return;var gpk='nfl_'+ev.id,kick=new Date(ev.date).getTime()||0;
+var st=c.status&&c.status.type&&c.status.type.state;if(st!=='pre'||!kick||now>=kick-5*60000){if(M[gpk])M[gpk].kick=kick;return;}/* locked: keep the saved line */
+var o=(c.odds||[])[0];if(!o||(!o.details&&o.overUnder==null))return;
+var hA='',aA='';(c.competitors||[]).forEach(function(t){if(t.homeAway==='home')hA=t.team&&t.team.abbreviation;else aA=t.team&&t.team.abbreviation;});
+var ml=o.moneyline||{};
+M[gpk]={sp:o.details||'',ou:o.overUnder!=null?o.overUnder:null,hML:_plpVLOdds(ml.home),aML:_plpVLOdds(ml.away),hA:hA,aA:aA,by:(o.provider&&o.provider.name)||'',ts:now,kick:kick};n++;});
+_plpVLSave(M);if(n)console.log('VEGAS NFL: updated '+n+' pregame lines (display only)');
+}catch(e){console.log('Vegas lines failed',e.message);}}
+function plpVegasRender(){
+if(SPORT!=='nfl'||document.hidden)return;var el=document.getElementById('tp-gm');if(!el||!el.classList.contains('on'))return;
+var M=_plpVLLoad(),now=Date.now(),G=_plpLiveGames('nfl');
+el.querySelectorAll('.gc[data-gpk^="nfl_"]').forEach(function(card){var gpk=card.getAttribute('data-gpk'),g=G[gpk],v=M[gpk];
+var kick=(v&&v.kick)||(g&&g.pg?new Date(g.pg.date).getTime():0),locked=kick&&now>=kick-5*60000,started=g&&g.pg&&(g.pg.status==='live'||g.pg.status==='final');
+var h;
+if(v){var parts=[];if(v.sp)parts.push(v.sp);if(v.ou!=null)parts.push('O/U '+v.ou);if(v.aML||v.hML)parts.push('ML '+(v.aA||'')+' '+(v.aML||'-')+' / '+(v.hA||'')+' '+(v.hML||'-'));
+var tm='';try{tm=new Date(locked?Math.min(v.ts,kick):v.ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});}catch(e){}
+h='<span style="color:#888;font-weight:800">Vegas'+(v.by?' ('+v.by.replace('Draft Kings','DK')+')':'')+(locked?' \uD83D\uDD12':'')+':</span> <b style="color:#e0e0e0">'+parts.join(' \u00B7 ')+'</b> <span style="color:#666">'+(locked?'locked':'updated')+' '+tm+'</span>';}
+else h='<span style="color:#666">Vegas: '+((locked||started)?'no pregame line saved':'line not posted yet')+'</span>';
+var box=card.querySelector('.plp-vegas');
+if(!box){var bl=card.querySelector('.bl');if(!bl)return;box=document.createElement('div');box.className='plp-vegas';box.style.cssText='font-size:9px;text-align:center;margin:3px 0 4px;line-height:1.4';bl.insertAdjacentElement('afterend',box);}
+if(box.innerHTML!==h)box.innerHTML=h;});}
+setInterval(function(){try{if(SPORT==='nfl'&&!document.hidden)plpVegasFetch().then(plpVegasRender);}catch(e){}},60000);
+setInterval(function(){try{plpVegasRender();}catch(e){}},2000);
+setTimeout(function(){try{if(SPORT==='nfl')plpVegasFetch().then(plpVegasRender);}catch(e){}},3000);
+
+
+/* ===== v558: VEGAS LINE on NBA cards too (ESPN / DraftKings) - DISPLAY ONLY, locked 5 min before tip-off ===== */
+function _plpVLLoadN(){try{return JSON.parse(localStorage.getItem('plp_vegas_nba')||'{}')||{};}catch(e){return {};}}
+function _plpVLSaveN(m){try{var now=Date.now();Object.keys(m).forEach(function(k){if(now-(m[k].kick||0)>10*86400000)delete m[k];});localStorage.setItem('plp_vegas_nba',JSON.stringify(m));}catch(e){}}
+window._plpVLTN=0;
+async function plpVegasFetchNBA(){
+if(Date.now()-window._plpVLTN<5*60000)return;window._plpVLTN=Date.now();
+try{var d0=(typeof nbaViewDate!=='undefined'&&nbaViewDate)?new Date(nbaViewDate):new Date();
+var ds=d0.getFullYear()+String(d0.getMonth()+1).padStart(2,'0')+String(d0.getDate()).padStart(2,'0');
+var d=await fetch('https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates='+ds).then(function(r){return r.json();});
+var M=_plpVLLoadN(),now=Date.now(),n=0;
+(d.events||[]).forEach(function(ev){var c=ev.competitions&&ev.competitions[0];if(!c)return;var gpk='nba_'+ev.id,kick=new Date(ev.date).getTime()||0;
+var st=c.status&&c.status.type&&c.status.type.state;if(st!=='pre'||!kick||now>=kick-5*60000){if(M[gpk])M[gpk].kick=kick;return;}
+var o=(c.odds||[])[0];if(!o||(!o.details&&o.overUnder==null))return;
+var hA='',aA='';(c.competitors||[]).forEach(function(t){if(t.homeAway==='home')hA=t.team&&t.team.abbreviation;else aA=t.team&&t.team.abbreviation;});
+var ml=o.moneyline||{};
+M[gpk]={sp:o.details||'',ou:o.overUnder!=null?o.overUnder:null,hML:_plpVLOdds(ml.home),aML:_plpVLOdds(ml.away),hA:hA,aA:aA,by:(o.provider&&o.provider.name)||'',ts:now,kick:kick};n++;});
+_plpVLSaveN(M);if(n)console.log('VEGAS NBA: updated '+n+' pregame lines (display only)');
+}catch(e){console.log('NBA Vegas lines failed',e.message);}}
+function plpVegasRenderNBA(){
+if(SPORT!=='nba'||document.hidden)return;var el=document.getElementById('tp-gm');if(!el||!el.classList.contains('on'))return;
+var M=_plpVLLoadN(),now=Date.now(),G=_plpLiveGames('nba');
+el.querySelectorAll('.gc[data-gpk^="nba_"]').forEach(function(card){var gpk=card.getAttribute('data-gpk'),g=G[gpk],v=M[gpk];
+var kick=(v&&v.kick)||(g&&g.pg?new Date(g.pg.date).getTime():0),locked=kick&&now>=kick-5*60000,started=g&&g.pg&&(g.pg.status==='live'||g.pg.status==='final');
+var h;
+if(v){var parts=[];if(v.sp)parts.push(v.sp);if(v.ou!=null)parts.push('O/U '+v.ou);if(v.aML||v.hML)parts.push('ML '+(v.aA||'')+' '+(v.aML||'-')+' / '+(v.hA||'')+' '+(v.hML||'-'));
+var tm='';try{tm=new Date(locked?Math.min(v.ts,kick):v.ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});}catch(e){}
+h='<span style="color:#888;font-weight:800">Vegas'+(v.by?' ('+v.by.replace('Draft Kings','DK')+')':'')+(locked?' \uD83D\uDD12':'')+':</span> <b style="color:#e0e0e0">'+parts.join(' \u00B7 ')+'</b> <span style="color:#666">'+(locked?'locked':'updated')+' '+tm+'</span>';}
+else h='<span style="color:#666">Vegas: '+((locked||started)?'no pregame line saved':'line not posted yet')+'</span>';
+var box=card.querySelector('.plp-vegas');
+if(!box){var bl=card.querySelector('.bl');if(!bl)return;box=document.createElement('div');box.className='plp-vegas';box.style.cssText='font-size:9px;text-align:center;margin:3px 0 4px;line-height:1.4';bl.insertAdjacentElement('afterend',box);}
+if(box.innerHTML!==h)box.innerHTML=h;});}
+setInterval(function(){try{if(SPORT==='nba'&&!document.hidden)plpVegasFetchNBA().then(plpVegasRenderNBA);}catch(e){}},60000);
+setInterval(function(){try{plpVegasRenderNBA();}catch(e){}},2000);
+setTimeout(function(){try{if(SPORT==='nba')plpVegasFetchNBA().then(plpVegasRenderNBA);}catch(e){}},3000);
+/* fetch right away when switching to NBA or changing the day */
+(function(){var last='';setInterval(function(){try{if(SPORT!=='nba')return;var k=(typeof nbaViewDate!=='undefined'&&nbaViewDate)?String(new Date(nbaViewDate).toDateString()):'';if(k!==last){last=k;window._plpVLTN=0;plpVegasFetchNBA().then(plpVegasRenderNBA);}}catch(e){}},2000);})();
 
 </script>
 </body>
