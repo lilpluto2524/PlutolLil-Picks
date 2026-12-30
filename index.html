@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v558</title>
+<title>PlutoLil Picks v560</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -349,7 +349,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v558</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v560</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -405,7 +405,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v558'; /* shown in the header + browser tab */
+var PLP_VERSION='v560'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -7203,9 +7203,11 @@ f.defEff={h:defEffDiff*2,a:-defEffDiff*2,wt:0.05};
 
 /* 18. Injury Impact — 7% */
 var hInjImpact=0,aInjImpact=0;
-if(hInj&&hInj.length>0)hInj.forEach(function(inj){if(inj.status==='Out')hInjImpact-=0.03;else if(inj.status==='Day-To-Day')hInjImpact-=0.01;});
-if(aInj&&aInj.length>0)aInj.forEach(function(inj){if(inj.status==='Out')aInjImpact-=0.03;else if(inj.status==='Day-To-Day')aInjImpact-=0.01;});
-f.injuries={h:aInjImpact,a:hInjImpact,wt:0.07};
+/* v559: penalty goes to the INJURED team (was backwards); Doubtful counts half */
+var _ip=function(st){st=String(st||'').toLowerCase();return st==='out'?0.03:(st==='doubtful'?0.015:(st.indexOf('day')===0?0.01:0));};
+if(hInj&&hInj.length>0)hInj.forEach(function(inj){hInjImpact-=_ip(inj.status);});
+if(aInj&&aInj.length>0)aInj.forEach(function(inj){aInjImpact-=_ip(inj.status);});
+f.injuries={h:hInjImpact,a:aInjImpact,wt:0.07,hl:(hInj||[]).slice(),al:(aInj||[]).slice()};
 
 /* === FINAL CALCULATION === */
 var totalH=0,totalA=0,totalWt=0;
@@ -11016,14 +11018,17 @@ assists:function(){var x=pr(H.apg,A.apg);return 'Ball movement: '+_plpN(x[0])+' 
 steals:function(){var x=pr(H.stlpg,A.stlpg);return 'Steals: '+_plpN(x[0])+' vs '+_plpN(x[1])+' per game';},
 blocks:function(){var x=pr(H.blkpg,A.blkpg);return 'Rim protection: '+_plpN(x[0])+' vs '+_plpN(x[1])+' blocks per game';},
 homeCourt:function(){return home?'Home court for '+P:'Home court for '+O;},
-injuries:function(){return 'Injuries: '+O+' is missing more key players';},
+injuries:function(e){/* v560: name the team that is actually injured. e>0 = helps the pick (opponent hurt), e<0 = against the pick (pick team hurt) */
+var F=g.pred.f.injuries||{},oppL=home?(F.al||[]):(F.hl||[]),pkL=home?(F.hl||[]):(F.al||[]),hurt=e<0,T0=hurt?P:O,L=hurt?pkL:oppL;
+var nm=L.slice(0,3).map(function(x){return (x.name||'?')+' ('+x.status+')';}).join(', ')+(L.length>3?' +'+(L.length-3)+' more':'');
+return 'Injuries: '+T0+(nm?' is missing '+nm:' has more players out');},
 offEff:function(){var x=pr(H.ppg,A.ppg);return 'Offense: '+_plpN(x[0])+' vs '+_plpN(x[1])+' points per game';},
 defEff:function(){var x=pr(H.papg,A.papg);return 'Defense: allows '+_plpN(x[0])+' vs '+_plpN(x[1])+' points per game';},
 pace:function(){return 'Pace: '+P+'\'s tempo favors them';},
 spreadValue:function(){return 'Vegas line also favors '+P;},
 ouPace:function(){return 'Game total environment';}};
 Object.keys(f).forEach(function(k){var x=f[k];if(!x||typeof x!=='object')return;var e=((x.h||0)-(x.a||0))*(x.wt||0)*(home?1:-1);
-if(k==='ouPace'||!isFinite(e)||Math.abs(e)<1e-6)return;var fn=T[k];list.push({k:k,e:e,t:fn?fn():k});});
+if(k==='ouPace'||!isFinite(e)||Math.abs(e)<1e-6)return;var fn=T[k];list.push({k:k,e:e,t:fn?fn(e):k});/* v560: pass the direction */});
 }else{
 var h=g.hD||{},a=g.aD||{},rec=function(d){return (d.w||0)+'-'+(d.l||0);};
 var T2={elo:function(){return 'Power rating (Elo) favors '+(this_e>0?P:O);},
