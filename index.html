@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v563</title>
+<title>PlutoLil Picks v564</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -349,7 +349,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v563</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v564</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -405,7 +405,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v563'; /* shown in the header + browser tab */
+var PLP_VERSION='v564'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -12693,7 +12693,7 @@ h='<span style="color:#888;font-weight:800">Vegas'+(v.by?' ('+v.by.replace('Draf
 else h='<span style="color:#666">Vegas: '+((locked||started)?'no pregame line saved':'line not posted yet')+'</span>';
 var box=card.querySelector('.plp-vegas');
 if(!box){var bl=card.querySelector('.bl');if(!bl)return;box=document.createElement('div');box.className='plp-vegas';box.style.cssText='font-size:9px;text-align:center;margin:3px 0 4px;line-height:1.4';bl.insertAdjacentElement('afterend',box);}
-if(box.innerHTML!==h)box.innerHTML=h;});}
+if(box.innerHTML!==h)box.innerHTML=h;try{_plpMLBoxVegas(card,'nfl',v,locked);}catch(e){}});}
 setInterval(function(){try{if(SPORT==='nfl'&&!document.hidden)plpVegasFetch().then(plpVegasRender);}catch(e){}},60000);
 setInterval(function(){try{plpVegasRender();}catch(e){}},2000);
 setTimeout(function(){try{if(SPORT==='nfl')plpVegasFetch().then(plpVegasRender);}catch(e){}},3000);
@@ -12729,7 +12729,7 @@ h='<span style="color:#888;font-weight:800">Vegas'+(v.by?' ('+v.by.replace('Draf
 else h='<span style="color:#666">Vegas: '+((locked||started)?'no pregame line saved':'line not posted yet')+'</span>';
 var box=card.querySelector('.plp-vegas');
 if(!box){var bl=card.querySelector('.bl');if(!bl)return;box=document.createElement('div');box.className='plp-vegas';box.style.cssText='font-size:9px;text-align:center;margin:3px 0 4px;line-height:1.4';bl.insertAdjacentElement('afterend',box);}
-if(box.innerHTML!==h)box.innerHTML=h;});}
+if(box.innerHTML!==h)box.innerHTML=h;try{_plpMLBoxVegas(card,'nba',v,locked);}catch(e){}});}
 setInterval(function(){try{if(SPORT==='nba'&&!document.hidden)plpVegasFetchNBA().then(plpVegasRenderNBA);}catch(e){}},60000);
 setInterval(function(){try{plpVegasRenderNBA();}catch(e){}},2000);
 setTimeout(function(){try{if(SPORT==='nba')plpVegasFetchNBA().then(plpVegasRenderNBA);}catch(e){}},3000);
@@ -12802,6 +12802,25 @@ var g=c.getAttribute('data-plp-grey');b.style.opacity=g?'.35':'';b.style.pointer
 (function(){var _p=plpGenPanel;plpGenPanel=function(){var r=_p.apply(this,arguments);try{plpOneButtons();}catch(e){}return r;};
 setInterval(function(){try{if(!document.hidden)plpOneButtons();}catch(e){}},1500);})();
 document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest&&ev.target.closest('.plp-gen-one');if(!b)return;ev.preventDefault();ev.stopPropagation();plpBuildOne(b.getAttribute('data-k'));},true);
+
+
+/* ===== v564: ML box shows the VEGAS moneyline (locked DraftKings line) instead of model odds - display only ===== */
+function _plpMLBoxVegas(card,sp,v,locked){
+var bl=card.querySelector('.bl');if(!bl)return;var mb=bl.querySelector('.bx');if(!mb)return;
+var bt=mb.querySelector('.bt'),bv=mb.querySelector('.bv');if(!bt||!bv)return;
+var has=v&&(v.hML||v.aML),tag=locked?' \uD83D\uDD12':'';
+if(sp==='nfl'){/* NFL box was model odds "home / away" */
+if(bv.getAttribute('data-model')===null)bv.setAttribute('data-model',bv.textContent);
+var txt,lbl;
+if(has){txt=(v.aA||'')+' '+(v.aML||'-')+' / '+(v.hA||'')+' '+(v.hML||'-');lbl='ML \u00B7 DK'+tag;}
+else{txt=bv.getAttribute('data-model');lbl='ML \u00B7 model';}
+if(bv.textContent!==txt)bv.textContent=txt;if(bt.textContent!==lbl)bt.textContent=lbl;return;}
+/* NBA "ML Pick" box: add the picked team's Vegas moneyline under the pick */
+var pk=bv.textContent.trim(),odds=has?(pk===v.hA?v.hML:(pk===v.aA?v.aML:null)):null;
+var ln=mb.querySelector('.plp-ml-vegas');
+var html=odds?'<span style="color:#888">DK'+tag+'</span> <b style="color:#e0e0e0">'+odds+'</b>':'<span style="color:#666">DK: no line yet</span>';
+if(!ln){ln=document.createElement('div');ln.className='plp-ml-vegas';ln.style.cssText='font-size:9px;margin-top:1px';bv.insertAdjacentElement('afterend',ln);}
+if(ln.innerHTML!==html)ln.innerHTML=html;}
 
 </script>
 </body>
