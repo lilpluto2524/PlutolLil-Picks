@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v570</title>
+<title>PlutoLil Picks v571</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -311,6 +311,12 @@ body.light #plp-ps-box,.light #plp-ps-box{background:#f5f7fa!important}
 </head>
 <body>
 <script>
+/* ===== v571: NFL spread = the PICKED team's line. Saved spread is away-minus-home model margin; the pick is the model's winner,
+   so the pick always lays |spread|. Before this, away picks were graded from the home team's side (backwards). ===== */
+function _plpNFLCov(e,hSc,aSc){var sp=Math.abs(Number(e.bl.spread)||0),pm=(e.pk===e.hT)?(hSc-aSc):(aSc-hSc);return pm-sp;}
+function _plpNFLSpTxt(pk,spread,hA){var v=Math.abs(Number(spread)||0);if(!pk)return (Number(spread)>0?'+':'')+Number(spread||0).toFixed(1)+' '+(hA||'');return pk+' -'+v.toFixed(1);}
+</script>
+<script>
 /* ===== v555: ON-SCREEN ERROR LOG - catches errors + console warnings/logs so you can see them without the Console ===== */
 (function(){var L=window._plpLog=[],MAX=60;
 var push=function(type,msg){try{msg=String(msg||'');if(msg.length>400)msg=msg.slice(0,400)+'…';var t=new Date();L.unshift({t:t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'}),type:type,m:msg});if(L.length>MAX)L.pop();
@@ -349,7 +355,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v570</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v571</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -405,7 +411,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v570'; /* shown in the header + browser tab */
+var PLP_VERSION='v571'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -683,7 +689,7 @@ var margin=hSc-aSc;
    so the old code always graded it as if the HOME team was favored. Work out the favorite from the sign. */
 /* v434: grade the line exactly as the Spread box shows it: "+2.0 NE" = home team +2.
    spread = away minus home projected score, so home covers when (home margin + spread) > 0 */
-var _cv=(hSc-aSc)+e.bl.spread;
+var _cv=_plpNFLCov(e,hSc,aSc);/* v571: graded from the picked team's side */
 e.bl.spW=_cv>0?true:(_cv<0?false:null);e.bl.spP=_cv===0;/* v511: spread push */
 }
 if(e.bl&&e.bl.ouLine!==undefined&&e.bl.ouLine!==null){
@@ -2062,7 +2068,7 @@ if(g.status==='Live'){var ls=g.gm.linescore;var lhSc=g.gm.teams.home.score||0;va
 h+='<div class="bl">';
 h+='<div class="bx"><div class="bt">L10</div><div class="bv">'+getL10(g.hId)+' / '+getL10(g.aId)+'</div></div>';
 var spConf='';var spGap=Math.abs(g.pred.hp-g.pred.ap);if(spGap>0.25)spConf='<div style="font-size:7px;color:#66bb6a;font-weight:800">HIGH</div>';else if(spGap>0.12)spConf='<div style="font-size:7px;color:#ffa726;font-weight:800">MED</div>';else spConf='<div style="font-size:7px;color:#ef5350;font-weight:800">LOW</div>';
-h+='<div class="bx" style="'+(spResult==='spW'?'border:2px solid #66bb6a;box-shadow:0 0 6px rgba(102,187,106,0.4)':(spResult==='spL'?'border:2px solid #ef5350;box-shadow:0 0 6px rgba(239,83,80,0.4)':''))+'"><div class="bt">Spread</div><div class="bv">'+g.bl.spTxt+'</div>'+spConf+'</div>';
+h+='<div class="bx" style="'+(spResult==='spW'?'border:2px solid #66bb6a;box-shadow:0 0 6px rgba(102,187,106,0.4)':(spResult==='spL'?'border:2px solid #ef5350;box-shadow:0 0 6px rgba(239,83,80,0.4)':''))+'"><div class="bt">Spread</div><div class="bv">'+_plpNFLSpTxt(nTrk&&nTrk.pk||g.pick,(nTrk&&nTrk.bl&&nTrk.bl.spread!=null)?nTrk.bl.spread:g.bl.spread,g.hI.a)+'</div>'+spConf+'</div>';
 var ouConf='';var ouGap=Math.abs(g.bl.modelTotal-g.bl.ouLine);if(ouGap>=0.5)ouConf='<div style="font-size:7px;color:#66bb6a;font-weight:800">HIGH</div>';else if(ouGap>=0.25)ouConf='<div style="font-size:7px;color:#ffa726;font-weight:800">MED</div>';else ouConf='<div style="font-size:7px;color:#ef5350;font-weight:800">LOW</div>';
 h+='<div class="bx" style="'+(ouResult==='ouW'?'border:2px solid #66bb6a;box-shadow:0 0 6px rgba(102,187,106,0.4)':(ouResult==='ouL'?'border:2px solid #ef5350;box-shadow:0 0 6px rgba(239,83,80,0.4)':(ouResult==='ouP'?'border:2px solid #888;box-shadow:0 0 6px rgba(136,136,136,0.4)':'')))+'"><div class="bt">O/U</div><div class="bv">'+g.bl.ouPk+' '+g.bl.ouLine+'</div>'+ouConf+'</div>';
 var fiConf='';var yp=g.fi.yrfiProb||0;if(g.fi.pick==='YRFI'){if(yp>=0.56)fiConf='<div style="font-size:7px;color:#66bb6a;font-weight:800">HIGH</div>';else fiConf='<div style="font-size:7px;color:#ef5350;font-weight:800">LOW</div>';}else{if(yp<=0.39)fiConf='<div style="font-size:7px;color:#66bb6a;font-weight:800">HIGH</div>';else fiConf='<div style="font-size:7px;color:#ef5350;font-weight:800">LOW</div>';}
@@ -2363,7 +2369,7 @@ var nSpBdr='rgba(137,207,240,.3)',nOuBdr='rgba(137,207,240,.3)',nMlBdr='rgba(137
 if(nTrk&&nTrk.w!==null){if(nTrk.w)nMlBdr='#66bb6a';else nMlBdr='#ef5350';if(nTrk.bl&&nTrk.bl.spW===true)nSpBdr='#66bb6a';else if(nTrk.bl&&nTrk.bl.spW===false)nSpBdr='#ef5350';else if(nTrk.bl&&nTrk.bl.spP)nSpBdr='#aaaaaa';if(nTrk.bl&&nTrk.bl.ouW===true)nOuBdr='#66bb6a';else if(nTrk.bl&&nTrk.bl.ouW===false)nOuBdr='#ef5350';}
 h+='<div class="bl">';
 h+='<div class="bx" style="border:1px solid '+nMlBdr+'"><div class="bt">ML</div><div class="bv">'+fmtML(g.bl.hML)+' / '+fmtML(g.bl.aML)+'</div></div>';
-h+='<div class="bx" style="border:1px solid '+nSpBdr+'"><div class="bt">Spread</div><div class="bv">'+g.bl.spTxt+'</div>'+(nTrk&&nTrk.bl&&nTrk.bl.spP?'<div style="font-size:9px;font-weight:900;color:#aaa">PUSH</div>':'')+'</div>';
+h+='<div class="bx" style="border:1px solid '+nSpBdr+'"><div class="bt">Spread</div><div class="bv">'+_plpNFLSpTxt(nTrk&&nTrk.pk||g.pick,(nTrk&&nTrk.bl&&nTrk.bl.spread!=null)?nTrk.bl.spread:g.bl.spread,g.hI.a)+'</div>'+(nTrk&&nTrk.bl&&nTrk.bl.spP?'<div style="font-size:9px;font-weight:900;color:#aaa">PUSH</div>':'')+'</div>';
 h+='<div class="bx" style="border:1px solid '+nOuBdr+'"><div class="bt">O/U</div><div class="bv">'+g.bl.ouPk+' '+g.bl.ouLine+'</div></div>';
 h+='</div>';
 
@@ -10433,7 +10439,7 @@ o.a=g.aI.a;o.h=g.hI.a;o.aRec=g.aRec||'';o.hRec=g.hRec||'';
 o.st=g.pg.status;o.date=g.pg.date;o.detail=g.pg.statusDetail||'';o.aSc=g.pg.aScore;o.hSc=g.pg.hScore;
 o.pick=e?e.pk:g.pick;o.wp=o.pick===o.h?g.pred.hp:g.pred.ap;
 var c2=Math.abs(g.pred.hp-g.pred.ap);o.conf=c2>0.3?'HIGH':(c2>0.15?'MED':'LOW');
-if(e&&e.bl&&e.bl.spread!=null){var s2=e.bl.spread;o.spTxt=(s2>0?'+':'')+Number(s2).toFixed(1)+' '+o.h;}else o.spTxt=g.bl.spTxt||'';
+o.spTxt=_plpNFLSpTxt(o.pick,(e&&e.bl&&e.bl.spread!=null)?e.bl.spread:g.bl.spread,o.h);/* v571 */
 o.ouTxt=((e&&e.bl&&e.bl.ouPk)||g.bl.ouPk||'')+' '+((e&&e.bl&&e.bl.ouLine)||g.bl.ouLine||'');o.ouSub=g.bl.modelTotal?'model total '+Number(g.bl.modelTotal).toFixed(1):'';
 }
 o.mlOdds=_plpOddsA(o.wp);
@@ -10902,7 +10908,7 @@ var mlTxt=m>0?pk+' up '+m:(m<0?pk+' down '+(-m):'Tied');
 /* Spread */
 var spV,spLbl,spCov;
 if(sp==='nba'){var sv=Math.abs(e.bl.spread||0);spLbl=pk+' -'+sv.toFixed(1);spCov=m-sv;}
-else{var s2=Number(e.bl.spread||0);spLbl=(s2>0?'+':'')+s2.toFixed(1)+' '+hT;spCov=(o.h-o.a)+s2;}
+else{spLbl=_plpNFLSpTxt(pk,e.bl.spread,hT);spCov=m-Math.abs(Number(e.bl.spread||0));}/* v571 */
 var spTxt=spLbl+' \u00B7 '+(spCov>0?'covering by '+(+spCov.toFixed(1)):(spCov<0?'short by '+(+(-spCov).toFixed(1)):'on the number'));
 /* O/U */
 var ln=Number(sp==='nba'?(e.bl.ouLine||e.bl.mt||0):(e.bl.ouLine||0)),pkO=e.bl.ouPk||'Over',tot=o.h+o.a,pace=_plpLivePace(sp,o),ouV=0,ouTxt='',paceTxt='';
@@ -11213,7 +11219,7 @@ legs.forEach(function(L){need[L.g]=1;});
 for(var gpk in need){var o=await _plpLiveFetch(sp,gpk);if(!o)continue;var raw=(window._plpLiveRaw||{})[gpk];
 var e=trk&&trk.d&&trk.d.p?trk.d.p.find(function(x){return x.g===gpk;}):null;
 if(o.state==='in'&&e&&e.bl){var hT=e.hT||o.hA,aT=e.aT||o.aA,pk=e.pk,m=pk===hT?(o.h-o.a):(o.a-o.h);
-var spCov=sp==='nba'?m-Math.abs(e.bl.spread||0):(o.h-o.a)+Number(e.bl.spread||0);
+var spCov=m-Math.abs(Number(e.bl.spread||0));/* v571 */
 var ln=Number(sp==='nba'?(e.bl.ouLine||e.bl.mt||0):(e.bl.ouLine||0)),pkO=e.bl.ouPk||'Over',pace=_plpLivePace(sp,o),ouV=0;
 if(ln&&pace!=null)ouV=(pkO==='Over'&&o.h+o.a>ln)?1:((pkO==='Over'?pace>ln:pace<ln)?1:-1);
 var sg=function(v){return v>0?1:(v<0?-1:0);},cur={ml:sg(m),sp:sg(spCov),ou:ouV},prev=st[gpk],mt=aT+' @ '+hT+' \u00B7 '+(o.detail||'');
@@ -11499,7 +11505,7 @@ if(!lv||lv.state!=='in')return '<span style="color:#ef5350;font-weight:900">\uD8
 var trk=sport==='nba'?nbaTrk:nflTrk,e=trk&&trk.d&&trk.d.p?trk.d.p.find(function(x){return x.g===p.gpk;}):null,v=null;
 var hT=(e&&e.hT)||lv.hA,pk=(e&&e.pk)||p.o.pick,m=pk===hT?(lv.h-lv.a):(lv.a-lv.h);
 if(p.type==='ML')v=m;
-else if(p.type==='SPREAD'&&e&&e.bl){v=sport==='nba'?m-Math.abs(e.bl.spread||0):(lv.h-lv.a)+Number(e.bl.spread||0);}
+else if(p.type==='SPREAD'&&e&&e.bl){v=m-Math.abs(Number(e.bl.spread||0));/* v571 */}
 else if(p.type==='O/U'){var pt=String(p.pick).split(' '),ln=parseFloat(pt[1]),pace=_plpLivePace(sport,lv);if(ln&&pace!=null)v=(pt[0]==='Over'&&lv.h+lv.a>ln)?1:((pt[0]==='Over'?pace>ln:pace<ln)?1:-1);}
 var sc=lv.a+'-'+lv.h;
 if(v==null)return '<span style="color:#ef5350;font-weight:900">\uD83D\uDD34 '+sc+'</span>';
@@ -12131,7 +12137,7 @@ if(e.hSc!=null&&e.aSc!=null){var cv=(e.hSc-e.aSc)+ns,was=b.spW;b.spW=cv>0;b.spP=
 if(n){nflTrk.save();console.log('NFL v514: moved '+n+' spreads to half points, '+fx+' push(es) re-graded');}}catch(e){console.log('v514 spread update failed',e.message);}})();
 /* ===== v511: NFL SPREAD PUSH - mark games already graded as a push (margin exactly on the line) ===== */
 (function(){try{var n=0;(nflTrk.d.p||[]).forEach(function(e){var b=e.bl;if(!b||e.hSc==null||e.aSc==null||b.spread==null||b.spP)return;
-if((e.hSc-e.aSc)+Number(b.spread)===0){b.spW=null;b.spP=true;n++;}});if(n){nflTrk.save();console.log('NFL: marked '+n+' spread push(es)');}}catch(e){}})();
+if(_plpNFLCov(e,e.hSc,e.aSc)===0){b.spW=null;b.spP=true;n++;}});if(n){nflTrk.save();console.log('NFL: marked '+n+' spread push(es)');}}catch(e){}})();
 
 
 /* ===== v512: move saved whole-number spreads to the half-point line, only for games that haven't started or been graded ===== */
@@ -12941,6 +12947,14 @@ if(!nm)return 0;var o={};o[I.first]=1;return _plpTDMatch(nm,o)?1:0;}catch(e){ret
 document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest&&ev.target.closest('.plp-td-add');if(!b||b.getAttribute('data-ft')!=='1')return;
 setTimeout(function(){var m=document.getElementById('plp-td-menu');if(!m)return;var sw=m.querySelector('.plp-tdm-swap');if(sw)sw.style.display='none';
 var hd=m.firstElementChild;if(hd)hd.textContent=b.getAttribute('data-nm')+' First TD';},0);},true);
+
+
+/* v571: RE-GRADE every saved NFL spread from the final score, picked team's side */
+(function(){try{if(typeof nflTrk==='undefined'||!nflTrk.d||!nflTrk.d.p)return;var n=0;
+nflTrk.d.p.forEach(function(e){var b=e.bl;if(!b||e.hSc==null||e.aSc==null||b.spread==null||isNaN(Number(b.spread)))return;
+var cv=_plpNFLCov(e,e.hSc,e.aSc),w=cv>0?true:(cv<0?false:null),p=cv===0;
+if(b.spW!==w||!!b.spP!==p){b.spW=w;b.spP=p;n++;}b.spTxt=_plpNFLSpTxt(e.pk,b.spread,e.hT);});
+nflTrk.save();if(n)console.log('NFL: re-graded '+n+' spread result(s) from the picked team\'s side');}catch(e){console.log('NFL spread re-grade failed',e.message);}})();
 
 </script>
 </body>
