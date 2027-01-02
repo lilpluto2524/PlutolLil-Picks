@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>PlutoLil Picks v571</title>
+<title>PlutoLil Picks v573</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 body{background:#0d0d1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;overflow-x:hidden;transition:background 0.3s,color 0.3s;}
@@ -311,6 +311,18 @@ body.light #plp-ps-box,.light #plp-ps-box{background:#f5f7fa!important}
 </head>
 <body>
 <script>
+/* ===== v572: ONE NBA O/U pick everywhere. If the pick was saved before ESPN posted a line (so it used the recent-form lean),
+   and the game hasn't started, re-save it against the real line so the card, tracker, Best Bets, share cards and parlays all agree. ===== */
+function _plpNBAOUSync(g,e){if(!g||!e||!e.bl||!g.odds||!g.odds.ouLine)return;
+if(e.w!==null&&e.w!==undefined)return;if(e.hSc!=null)return;
+var st=String((g.pg&&g.pg.status)||'').toLowerCase(),t=new Date(g.pg&&g.pg.date).getTime()||0;if(st==='live'||st==='final'||(t&&t<=Date.now()))return;
+var ln=Number(g.odds.ouLine),mt=(g.pred&&g.pred.modelTotal)||e.bl.mt||0;if(!ln||!mt)return;
+var pk=mt>ln?'Over':'Under';
+if(Number(e.bl.ouLine)===ln&&e.bl.ouPk===pk)return;
+e.bl.ouLine=ln;e.bl.ouPk=pk;e.bl.mt=mt;e.bl.modelTotal=mt;var gap=Math.abs(mt-ln);e.bl.ouConf=gap>=3?'HIGH':(gap>=1.5?'MED':'LOW');
+try{nbaTrk.save();}catch(x){}}
+</script>
+<script>
 /* ===== v571: NFL spread = the PICKED team's line. Saved spread is away-minus-home model margin; the pick is the model's winner,
    so the pick always lays |spread|. Before this, away picks were graded from the home team's side (backwards). ===== */
 function _plpNFLCov(e,hSc,aSc){var sp=Math.abs(Number(e.bl.spread)||0),pm=(e.pk===e.hT)?(hSc-aSc):(aSc-hSc);return pm-sp;}
@@ -355,7 +367,7 @@ localStorage.setItem('plp_v474_clean','1');
 <script>try{if(!localStorage.getItem('plp_session'))document.body.classList.add('plp-locked');}catch(e){}</script>
 <div class="wrap">
 <div class="hdr">
-<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v571</span></div>
+<div class="logo">PL<span>P</span> PlutoLil Picks <span id="plp-ver" style="font-size:10px;font-weight:400">v573</span></div>
 <div class="hdr-tools">
 <div class="ss"><button class="ss-active" id="ss-mlb">MLB</button><button id="ss-nfl">NFL</button><button id="ss-nba">NBA</button></div>
 <button id="plp-acct-btn" title="Sign in / create account">👤 Sign in</button>
@@ -411,7 +423,7 @@ if(url.indexOf('api.the-odds-api.com')>-1){
 if(window._plpOddsOut)return Promise.resolve(new Response('[]',{status:200,headers:{'Content-Type':'application/json'}}));
 return _f.call(this,u,o).then(function(r){if(r.status===401){window._plpOddsOut=true;console.log('Odds API out of credits - skipping further odds requests this session');return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});}return r;});}
 return _f.call(this,u,o);};})();
-var PLP_VERSION='v571'; /* shown in the header + browser tab */
+var PLP_VERSION='v573'; /* shown in the header + browser tab */
 var NBA_BASE='https://site.api.espn.com/apis/site/v2/sports/basketball/nba'; /* v401: moved to top so startup code can use it */
 
 /* ===== PlutoLil Picks v9.3 — Part 2: Config + Teams + Core Systems ===== */
@@ -8006,6 +8018,7 @@ var ouPk=g.odds.ouLine?(modelTotal>g.odds.ouLine?'Over':'Under'):(_ouL.pk||'Over
 
 /* Glow + Result Detection */
 var te=nbaTrk.d.p.find(function(e){return e.g===g.gpk;});
+try{_plpNBAOUSync(g,te);if(te&&te.bl&&te.bl.ouPk){ouPk=te.bl.ouPk;}}catch(e){}/* v572: card uses the SAME O/U pick that gets graded */
 var glowClass='';
 var mlResult='',spResult='',ouResult='';
 if(te&&te.w===true)glowClass=' glow-win';
@@ -8025,7 +8038,8 @@ else if(te.bl&&te.bl.spW===false)spResult='spL';
 else if(spread){var pickMargin=(te.pk===g.hI.a)?margin:-margin;var cv=pickMargin-Math.abs(Number(spread));spResult=cv>0?'spW':(cv<0?'spL':'spP');}
 /* O/U result */
 var totalPts=hFinal+aFinal;
-if(g.odds.ouLine){
+if(te.bl&&(te.bl.ouP||te.bl.ouW==='push'))ouResult='ouP';else if(te.bl&&te.bl.ouW===true)ouResult='ouW';else if(te.bl&&te.bl.ouW===false)ouResult='ouL';/* v572 */
+else if(g.odds.ouLine){
 if(ouPk==='Over'&&totalPts>g.odds.ouLine)ouResult='ouW';
 else if(ouPk==='Under'&&totalPts<g.odds.ouLine)ouResult='ouW';
 else if(totalPts===g.odds.ouLine)ouResult='ouP';
@@ -8124,13 +8138,15 @@ var modelSpread=(te&&te.bl&&te.bl.spread!=null&&!isNaN(te.bl.spread))?te.bl.spre
 /* O/U Box */
 var ouConf='';
 if(!g.odds.ouLine&&_ouL.pk){
-var _oc=_ouL.conf==='HIGH'?'#66bb6a':(_ouL.conf==='MED'?'#ffa726':'#ef5350');
-ouConf='<div style="font-size:9px;font-weight:900;color:'+(_ouL.pk==='Over'?'#66bb6a':'#ef5350')+'">'+(_ouL.pk==='Over'?'\u25B2 OVER':'\u25BC UNDER')+'</div><div style="font-size:7px;color:#888">L5 pace '+_ouL.recent.toFixed(1)+' ('+(_ouL.gap>=0?'+':'')+_ouL.gap.toFixed(1)+')</div><div style="font-size:7px;font-weight:800;color:'+_oc+'">'+_ouL.conf+'</div>';
+var _ocv=(te&&te.bl&&te.bl.ouConf)||_ouL.conf;var _oc=_ocv==='HIGH'?'#66bb6a':(_ocv==='MED'?'#ffa726':'#ef5350');
+var _sLn=(te&&te.bl&&te.bl.ouLine)||0;/* v573: arrow = the SAVED pick (same one that is graded), not the L5 lean */
+ouConf='<div style="font-size:9px;font-weight:900;color:'+(ouPk==='Over'?'#66bb6a':'#ef5350')+'">'+(ouPk==='Over'?'\u25B2 OVER':'\u25BC UNDER')+(_sLn?' '+_sLn:'')+'</div>'+(_sLn?'':'<div style="font-size:7px;color:#888">L5 pace '+_ouL.recent.toFixed(1)+' ('+(_ouL.gap>=0?'+':'')+_ouL.gap.toFixed(1)+')</div>')+'<div style="font-size:7px;font-weight:800;color:'+_oc+'">'+((te&&te.bl&&te.bl.ouConf)||_ouL.conf)+'</div>';
 }else{
+var _oLn=(te&&te.bl&&te.bl.ouLine)||g.odds.ouLine||0;ouConf='<div style="font-size:9px;font-weight:900;color:'+(ouPk==='Over'?'#66bb6a':'#ef5350')+'">'+(ouPk==='Over'?'\u25B2 OVER ':'\u25BC UNDER ')+(_oLn?_oLn:'')+'</div>';/* v572 */
 var ouGap=Math.abs(modelTotal-(g.odds.ouLine||0));
-if(ouGap>=3)ouConf='<div style="font-size:7px;color:#66bb6a;font-weight:800">HIGH</div>';
-else if(ouGap>=1.5)ouConf='<div style="font-size:7px;color:#ffa726;font-weight:800">MED</div>';
-else ouConf='<div style="font-size:7px;color:#ef5350;font-weight:800">LOW</div>';
+if(ouGap>=3)ouConf+='<div style="font-size:7px;color:#66bb6a;font-weight:800">HIGH</div>';
+else if(ouGap>=1.5)ouConf+='<div style="font-size:7px;color:#ffa726;font-weight:800">MED</div>';
+else ouConf+='<div style="font-size:7px;color:#ef5350;font-weight:800">LOW</div>';
 }
 h+='<div class="bx" style="'+(ouResult==='ouW'?'border:2px solid #66bb6a;box-shadow:0 0 6px rgba(102,187,106,0.4)':(ouResult==='ouL'?'border:2px solid #ef5350;box-shadow:0 0 6px rgba(239,83,80,0.4)':(ouResult==='ouP'?'border:2px solid #888;box-shadow:0 0 6px rgba(136,136,136,0.4)':'')))+'"><div class="bt">Model O/U</div><div class="bv">'+modelTotal.toFixed(1)+'</div>'+ouConf+'</div>';
 
@@ -8647,6 +8663,7 @@ var _spConf=pred.conf>0.3?'HIGH':(pred.conf>0.15?'MED':'LOW');
 nbaTrk.add(g.gpk,pk,g.hI.a,g.aI.a,pred.conf,{spread:ms,ouLine:g.odds.ouLine||0,ouPk:ouPk,hML:g.odds.hML||0,aML:g.odds.aML||0,mt:mt,ouConf:_ouConf,spConf:_spConf,ouRecent:_lean.recent||0,ouGap:_lean.gap||0});}
 else{/* v427: fill confidence on picks saved before this version */
 var _te=nbaTrk.d.p.find(function(e){return e.g===g.gpk;});
+try{_plpNBAOUSync(g,_te);}catch(e){}/* v572 */
 if(_te&&_te.bl){var _ln=plpNBAOuLean(g);
 if(!_te.bl.ouConf)_te.bl.ouConf=_te.bl.ouLine?(Math.abs((_te.bl.mt||0)-_te.bl.ouLine)>=3?'HIGH':(Math.abs((_te.bl.mt||0)-_te.bl.ouLine)>=1.5?'MED':'LOW')):(_ln.conf||'LOW');
 if(!_te.bl.spConf)_te.bl.spConf=_te.c>0.3?'HIGH':(_te.c>0.15?'MED':'LOW');}
